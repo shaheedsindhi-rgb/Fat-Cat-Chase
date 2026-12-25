@@ -1,4 +1,4 @@
-# Only for finding a drawing fault: shows a test picture and the game on a pretend phone.
+# Only for trying the spare app on a pretend phone.
 name: Drawing test
 
 on:
@@ -16,20 +16,8 @@ jobs:
   probe:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        gpu: [swiftshader_indirect, swangle_indirect, host]
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/checkout@v7
-        with:
-          ref: game
-          path: game
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 17
       - name: Start the phone
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
@@ -37,42 +25,13 @@ jobs:
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH" ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME" phone
-          yes | "$tools/sdkmanager" --install "platform-tools" "emulator" "$PHONE" "build-tools;36.1.0" "platforms;android-36" > /dev/null
+          yes | "$tools/sdkmanager" --install "platform-tools" "emulator" "$PHONE" > /dev/null
           echo no | "$tools/avdmanager" create avd --force --name phone --package "$PHONE" --device pixel_6
-          sudo apt-get update -qq > /dev/null; sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libgles2 > /dev/null
-          export LIBGL_ALWAYS_SOFTWARE=1
-          nohup xvfb-run -a -s "-screen 0 1200x2500x24" emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu ${{ matrix.gpu }} -memory 4096 -cores 4 > emulator.txt 2>&1 &
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swangle_indirect -memory 4096 -cores 4 > emulator.txt 2>&1 &
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-      - name: Get Godot
-        run: |
-          mkdir -p "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
-          get() { curl -fsSL --retry 3 -o "$1" "https://downloads.godotengine.org/?version=$GODOT&flavor=stable&slug=$2&platform=$3"; }
-          get godot.zip linux.x86_64.zip linux.64
-          get templates.zip export_templates.tpz templates
-          unzip -q godot.zip
-          sudo install Godot_v*_linux.x86_64 /usr/local/bin/godot
-          to="$HOME/.local/share/godot/export_templates/$GODOT.stable"
-          mkdir -p "$to"
-          unzip -q -j templates.zip templates/android_release.apk templates/android_debug.apk templates/version.txt -d "$to"
-          rm templates.zip
-          keytool -genkeypair -keyalg RSA -keysize 2048 -validity 9999 -storetype PKCS12 -alias test -storepass android -keypass android \
-            -dname "CN=Test" -keystore "$HOME/test.keystore"
-          for k in DEBUG RELEASE; do
-            echo "GODOT_ANDROID_KEYSTORE_${k}_PATH=$HOME/test.keystore" >> "$GITHUB_ENV"
-            echo "GODOT_ANDROID_KEYSTORE_${k}_USER=test" >> "$GITHUB_ENV"
-            echo "GODOT_ANDROID_KEYSTORE_${k}_PASSWORD=android" >> "$GITHUB_ENV"
-          done
-      - name: Build
-        run: |
-          (cd probe && godot --headless --path . --import > /dev/null 2>&1; godot --headless --path . --export-release Android probe.apk 2>&1 | tail -3; cp probe.apk release.apk; godot --headless --path . --export-debug Android probe.apk 2>&1 | tail -3; ls -l *.apk)
-          cd game
-          sed -i 's/architectures\/x86_64=false/architectures\/x86_64=true/; s/armeabi-v7a=true/armeabi-v7a=false/; s/graphics\/opengl_debug=false/graphics\/opengl_debug=true/' export_presets.cfg
-          godot --headless --path . --import > /dev/null 2>&1
-          mkdir -p build && godot --headless --path . --export-debug Android build/game.apk 2>&1 | tail -3
-          ls -l build
       - name: Look
         run: |
           pip install -q --break-system-packages pillow
-          grep -iE "gpu|render|vulkan|angle|swift" emulator.txt | head -20
-          python3 look.py
+          python3 phone.py spare.apk phone || true
+          python3 phone.py --show phone
