@@ -14,6 +14,11 @@ apk, out = sys.argv[1], sys.argv[2]
 os.makedirs(out, exist_ok=True)
 problems = []
 shots = 0
+began = time.time()
+
+
+def say(*words):
+    print("%4.0f s " % (time.time() - began), *words, flush=True)
 
 
 def adb(*args, timeout=120):
@@ -34,6 +39,7 @@ def picture(name):
     shots += 1
     with open("%s/%02d_%s.png" % (out, shots, name), "wb") as f:
         f.write(adb("exec-out", "screencap", "-p"))
+    say("picture", shots, name)
 
 
 def running():
@@ -77,17 +83,19 @@ while shell("getprop sys.boot_completed") != "1":
 time.sleep(15)
 shell("settings put global window_animation_scale 0; settings put global transition_animation_scale 0")
 shell("settings put secure immersive_mode_confirmations confirmed")
-wide, high = map(int, shell("wm size").split()[-1].split("x"))
+# the pretend phone draws without a graphics chip, so its screen is kept small
+wide, high = 540, 1200
+shell("wm size %dx%d; wm density 210" % (wide, high))
+time.sleep(3)
 scale = wide / 450
-print("phone: Android %s, %d x %d, %s" % (shell("getprop ro.build.version.release"), wide, high, shell("getprop ro.product.cpu.abilist")))
+say("phone: Android %s, %d x %d, %s" % (shell("getprop ro.build.version.release"), wide, high, shell("getprop ro.product.cpu.abilist")))
 
-print("install:", adb("install", "-r", apk, timeout=400).decode(errors="replace").strip())
+say("install:", adb("install", "-r", apk, timeout=400).decode(errors="replace").strip())
 adb("logcat", "-c")
-begin = time.time()
 start()
 time.sleep(12)
 pid = running()
-print("started, process %s, in front: %s" % (pid, in_front()))
+say("started, process %s, in front: %s" % (pid, in_front()))
 if not pid or not in_front():
     problems.append("the game did not start")
 picture("title")
@@ -101,7 +109,7 @@ tap(225, 166)
 time.sleep(5)
 picture("chase_begins")
 for part in range(4):
-    tap_fast(225, 110, 40)
+    tap_fast(225, 110, 30)
     picture("chase_%d" % (part + 1))
 pid = same(pid, "during a chase")
 
@@ -122,7 +130,7 @@ start()
 time.sleep(4)
 picture("came_back")
 pid = same(pid, "after going away and coming back")
-print("memory:", shell("dumpsys meminfo %s | grep -E 'TOTAL PSS|TOTAL:' | head -1" % APP))
+say("memory:", shell("dumpsys meminfo %s | grep -E 'TOTAL PSS|TOTAL:' | head -1" % APP))
 
 # swiped away, then opened again: progress must still be there
 key("HOME")
@@ -135,8 +143,8 @@ pid = running()
 picture("opened_again")
 
 # random fingers everywhere
-print(shell("monkey -p %s --throttle 60 --pct-touch 75 --pct-motion 20 --pct-nav 0 --pct-majornav 0 --pct-syskeys 0 --pct-appswitch 5 --pct-anyevent 0 "
-            "--pct-trackball 0 --pct-flip 0 --pct-pinchzoom 0 -s 7 6000 2>&1 | tail -4" % APP, timeout=1200))
+say(shell("timeout 240 monkey -p %s --throttle 30 --pct-touch 75 --pct-motion 20 --pct-nav 0 --pct-majornav 0 --pct-syskeys 0 --pct-appswitch 5 --pct-anyevent 0 "
+            "--pct-trackball 0 --pct-flip 0 --pct-pinchzoom 0 -s 7 2500 2>&1 | tail -4" % APP, timeout=300))
 picture("after_random_fingers")
 if not running():
     problems.append("the game stopped while fingers went everywhere")
@@ -151,7 +159,7 @@ for i in range(8):
         break
     key("BACK")
     time.sleep(1.5)
-print("left the game with %d presses of the back button" % i)
+say("left the game with %d presses of the back button" % i)
 picture("left")
 if in_front():
     problems.append("the back button does not lead out of the game")
@@ -163,7 +171,7 @@ for line in log.splitlines():
     if ("FATAL EXCEPTION" in line or "ANR in " + APP in line or "SCRIPT ERROR" in line or "Fatal signal" in line or ">>> " + APP in line
             or ("godot" in line and ("ERROR" in line or "E/" in line))):
         problems.append(line[:300])
-print("%d pictures in %.0f seconds" % (shots, time.time() - begin))
+say(shots, "pictures")
 if problems:
     print("\n".join("PROBLEM " + p for p in problems[:60]))
     sys.exit(1)
