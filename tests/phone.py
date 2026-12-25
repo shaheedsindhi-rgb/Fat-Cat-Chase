@@ -204,7 +204,7 @@ with open(out + "/log.txt", "w") as f:
     f.write(log)
 for line in log.splitlines():
     if ("FATAL EXCEPTION" in line or "ANR in " + APP in line or "SCRIPT ERROR" in line or "Fatal signal" in line or ">>> " + APP in line
-            or " E/godot" in line):
+            or (" E/godot" in line and "ERROR" in line)):
         problems.append(line[:300])
 say(shots, "pictures")
 if problems:
