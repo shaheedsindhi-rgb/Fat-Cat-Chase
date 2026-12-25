@@ -1,4 +1,4 @@
-# Only for trying the spare app on a pretend phone.
+# Only for finding out what a fresh phone does at the very first start.
 name: Drawing test
 
 on:
@@ -16,6 +16,11 @@ jobs:
   probe:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [size, plain]
+        n: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
       - name: Start the phone
@@ -32,6 +37,6 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - name: Look
         run: |
-          pip install -q --break-system-packages pillow
-          python3 phone.py spare.apk phone || true
-          python3 phone.py --show phone
+          curl -fsSL --retry 3 -o app.apk https://github.com/shaheedsindhi-rgb/Fat-Cat-Chase/releases/download/test-build/Fat_Cat_Chase.apk
+          ls -l app.apk
+          python3 first.py ${{ matrix.mode }} app.apk
