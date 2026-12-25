@@ -217,4 +217,4 @@ func _gleam(p: Pen) -> void:
 		return
 	var s := sin(q * PI)
 	p.img_at(Art.bits, "glow", 66.0, 14.0, 0.7 * s, 0.0, Color(1, 1, 1, 0.8))
-	p.img_at(Art.bits, "spark", 66.0, 14.0, 1.75 * s, 0.2 + q * 0.7, Color.WHITE)
+	p.img_at(_fox, "gleam", 66.0, 14.0, 1.25 * s, q * 0.9)

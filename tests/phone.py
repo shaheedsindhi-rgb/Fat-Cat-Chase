@@ -93,6 +93,18 @@ def key(name):
     shell("input keyevent KEYCODE_" + name)
 
 
+def why(when):
+    """What Android itself has to say about a game that went away."""
+    print("---- " + when)
+    for line in adb("logcat", "-d", "-b", "events", "-v", "time").decode(errors="replace").splitlines():
+        if ("wm_" in line or "am_" in line) and (APP in line or "config" in line or "relaunch" in line):
+            print(line[:300])
+    for line in adb("logcat", "-d", "-v", "time").decode(errors="replace").splitlines()[-700:]:
+        if any(k in line for k in ("odot", "ActivityTaskManager", "ActivityManager", APP)):
+            print(line[:300])
+    print("----", flush=True)
+
+
 def same(pid, when):
     now = running()
     if now != pid:
@@ -124,9 +136,14 @@ for i in range(6):
 time.sleep(10)
 pid = running()
 say("started, process %s, in front: %s" % (pid, in_front()))
+picture("title")
 if not pid or not in_front():
     problems.append("the game did not start")
-picture("title")
+    why("the first start")
+    start()
+    time.sleep(12)
+    pid = running()
+    picture("second_start")
 
 # stroke the cat, then the big button
 tap_fast(225, 390, 6)
@@ -205,6 +222,21 @@ shell("cmd statusbar collapse")
 start()
 time.sleep(4)
 picture("after_random_fingers_front")
+
+# closed and opened ten times in a row
+good = 0
+for i in range(10):
+    shell("am force-stop " + APP)
+    time.sleep(1)
+    start()
+    time.sleep(5)
+    if running() and in_front():
+        good += 1
+    else:
+        why("start number %d" % (i + 1))
+say("opened %d of 10 times" % good)
+if good < 10:
+    problems.append("opened only %d of 10 times" % good)
 
 log = adb("logcat", "-d", "-v", "time", timeout=300).decode(errors="replace")
 with open(out + "/log.txt", "w") as f:
