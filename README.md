@@ -19,8 +19,13 @@ ask if you are sure.
 
 Every change you save in this repository makes a new app by itself. Watch it
 under **Actions**: about five minutes later the file under **Releases** is the
-new one, and it installs over the old one. After that a pretend phone plays the
-game for a few minutes, and its pictures are kept with the run.
+new one. After that a pretend phone plays the game for a few minutes, and its
+pictures are kept with the run.
+
+A new build normally installs over the old one and keeps your progress. If
+Android says the app was not installed, uninstall the old one first. That
+happens when no build was made for a week, or when it came from another branch:
+GitHub then makes a new test key. Your progress in the game is lost that way.
 
 You can also open the folder in the Godot 4.8 editor, on a computer or with the
 **Godot Editor 4** app on the phone, and press play there.
