@@ -1,0 +1,1080 @@
+extends Node2D
+## Shows a chase: camera, animation, particles, words and sounds.
+## Reads the rules' state and never changes it.
+
+const Pen = preload("res://game/pen.gd")
+const D = preload("res://game/data.gd")
+const Chase = preload("res://game/chase.gd")
+const CatArt = preload("res://game/cat_art.gd")
+const MouseArt = preload("res://game/mouse_art.gd")
+const Backdrop = preload("res://game/backdrop.gd")
+const PaintLayer = preload("res://game/paint_layer.gd")
+
+const TRAILS := {"paws": [0.11, "pawprint"], "hearts": [0.09, "heart"], "bubbles": [0.07, "bubble"], "leaves": [0.08, "leaf"],
+	"bones": [0.1, "bone"], "embers": [0.035, "ember"], "stars": [0.05, "spark"]}
+const LEAF_COLORS := [Color("e8544a"), Color("f0953a"), Color("ffcf3f"), Color("c97a2d")]
+const SHARDS := {
+	"pot": [Color("e8544a"), Color("b93a3c"), Color("f7c9a8")], "carton": [Color("fffdf7"), Color("3aa7dd")],
+	"flowerpot": [Color("d9743f"), Color("ff7fa8"), Color("62c46d")], "gnome": [Color("e8433c"), Color("3a7fd0"), Color("fffdf7")],
+	"can": [Color("3ab8a4"), Color("ffd24a")], "chimney": [Color("c25a4a"), Color("8a3a35")], "vent": [Color("8d9ab8"), Color("c3cee2")],
+	"crate": [Color("d9a35c"), Color("94612d")], "barrel": [Color("e0a52e"), Color("a8e05f")], "pipe": [Color("5b8f8a"), Color("8fc4ba")],
+	"cheeserock": [Color("ffd24a"), Color("e09f2c")], "dish": [Color("eef3f9"), Color("ff6a55")]}
+const SHADE := Color(0.12, 0.055, 0.2, 0.28)
+
+
+class Bit:
+	var kind := ""
+	var x := 0.0
+	var h := 0.0
+	var vx := 0.0
+	var vh := 0.0
+	var g := 0.0
+	var life := 0.6
+	var ttl := 0.6
+	var size := 6.0
+	var rot := 0.0
+	var vr := 0.0
+	var color := Color.WHITE
+
+class Word:
+	var text := ""
+	var x := 0.0
+	var h := 0.0
+	var t := 0.0
+	var ttl := 0.95
+	var size := 20.0
+	var color := Color.WHITE
+	var fixed := false
+
+
+var g: Chase
+var look: Dictionary = {}
+var kittens := 0
+var has_vacuum := false
+var w := 450.0
+var vh := 900.0
+var ground := 590.0
+var t := 0.0
+var cam := 0.0
+var zoom := 1.0
+var focus := 117.0
+var shake := 0.0
+var flash := 0.0
+var fade := 0.0
+var cone := 0.0
+var bolt_t := 0.0
+var bolt_list: Array = []
+var dot: Chase.Mouse = null
+var cuke_x := 0.0
+var cuke_t := -1.0
+var hole_x := 0.0
+var hole_t := -1.0
+var bits: Array[Bit] = []
+var words: Array[Word] = []
+var splats: Array[Vector4] = []
+var pokes: Array[Vector3] = []
+var poses: Dictionary = {}
+var phase := 0.0
+var fat := 0.0
+var fat_v := 0.0
+var sx := 1.0
+var sy := 1.0
+var sv := 0.0
+var jig := Vector2.ZERO
+var jig_v := Vector2.ZERO
+var air := 0.0
+var tilt := 0.0
+var blink := 2.0
+var mood := "calm"
+var mood_t := 0.0
+var trail_t := 0.0
+var last_v := 0.0
+var trail: Array[Vector2] = []     ## recent jump heights, so kittens can copy them
+
+var _stage: Node2D
+var _back: Node2D
+var _checker: ColorRect
+var _world: Node2D
+var _night: ColorRect
+var _front: Node2D
+var _drop: Backdrop
+var _pen := Pen.new()
+var _pen2 := Pen.new()
+var _pen3 := Pen.new()
+
+
+func _ready() -> void:
+	_stage = Node2D.new()
+	add_child(_stage)
+	_back = _layer(_stage, _paint_back)
+	_back.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_checker = ColorRect.new()
+	_checker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_checker.material = ShaderMaterial.new()
+	_checker.material.shader = preload("res://game/checker.gdshader")
+	_stage.add_child(_checker)
+	_world = _layer(_stage, _paint_world)
+	_night = ColorRect.new()
+	_night.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_night.material = ShaderMaterial.new()
+	_night.material.shader = preload("res://game/night.gdshader")
+	add_child(_night)
+	_front = _layer(self, _paint_front)
+	visible = false
+
+func _layer(parent: Node, painter: Callable) -> Node2D:
+	var l := PaintLayer.new()
+	l.painter = painter
+	parent.add_child(l)
+	return l
+
+func start(game: Chase, p_look: Dictionary, helpers: Dictionary) -> void:
+	g = game
+	look = p_look
+	kittens = mini(3, ceili(helpers.get("kitten", 0) / 3.0))
+	has_vacuum = helpers.get("vacuum", 0) > 0
+	bits.clear()
+	words.clear()
+	splats.clear()
+	pokes.clear()
+	poses.clear()
+	trail.clear()
+	bolt_list = []
+	dot = null
+	t = 0.0
+	cam = 0.0
+	zoom = 1.0
+	shake = 0.0
+	flash = 0.0
+	fade = 0.0
+	cone = 0.0
+	cuke_t = -1.0
+	hole_t = -1.0
+	fat = g.cat.fat
+	fat_v = 0.0
+	sx = 1.0
+	sy = 1.0
+	sv = 0.0
+	jig = Vector2.ZERO
+	jig_v = Vector2.ZERO
+	mood_t = 0.0
+	last_v = 0.0
+	var keep: Array = ["cat/" + String(look.fur)]
+	for e in g.roster:
+		if not keep.has("mice/" + String(e.type)):
+			keep.append("mice/" + String(e.type))
+	if g.endless:
+		# anyone may turn up, so have them all ready; bosses come later
+		for id: String in D.DEX:
+			if not D.is_boss(id):
+				keep.append("mice/" + id)
+	if keep.has("mice/king") or g.endless:
+		keep.append("mice/guard")
+	if keep.has("mice/shadow") or g.endless:
+		keep.append("mice/decoy")
+	Art.keep_only(keep)
+	for n: String in keep:
+		Art.sheet(n)
+	_set_world(g.world)
+	visible = true
+
+func stop() -> void:
+	visible = false
+	g = null
+
+func _set_world(i: int) -> void:
+	_drop = Backdrop.new(D.WORLDS[i].id)
+	_checker.visible = _drop.id == "kitchen"
+
+func fit(size: Vector2) -> void:
+	w = size.x
+	vh = size.y
+	ground = vh * 0.655
+	_night.size = size
+	if g != null:
+		g.view = clampf((w - _focus()) / 0.84 - 60.0, 300.0, 420.0)
+
+func _focus() -> float:
+	return clampf(w * 0.26, 112.0, 175.0)
+
+
+# ---------------- little helpers for effects ----------------
+
+func bit(kind: String, x: float, h: float, life: float, size: float, color := Color.WHITE, vx := 0.0, vup := 0.0, grav := 0.0, vr := 0.0) -> void:
+	if bits.size() > 180:
+		bits.pop_front()
+	var b := Bit.new()
+	b.kind = kind
+	b.x = x
+	b.h = h
+	b.vx = vx
+	b.vh = vup
+	b.g = grav
+	b.life = life
+	b.ttl = life
+	b.size = size
+	b.rot = randf() * TAU
+	b.vr = vr
+	b.color = color
+	bits.append(b)
+
+func dust(x: float, h: float, n: int, vx := 0.0, size := 6.0, spread := 90.0, color := Color(1.0, 0.98, 0.92, 0.75)) -> void:
+	for i in n:
+		bit("dust", x + randf_range(-13.0, 13.0), h + randf() * 7.0, randf_range(0.35, 0.7), size * randf_range(0.7, 1.5), color, vx + randf_range(-0.5, 0.5) * spread, randf_range(20.0, 90.0), 40.0)
+
+func burst(kind: String, x: float, h: float, n: int, speed: float, size: float, colors: Array, grav := 620.0, life := 0.7, vx := 0.0) -> void:
+	for i in n:
+		var a := randf() * TAU
+		var v := speed * randf_range(0.45, 1.2)
+		bit(kind, x, h, life * randf_range(0.7, 1.2), size * randf_range(0.7, 1.3), colors[i % colors.size()], cos(a) * v + vx, sin(a) * v + 90.0, grav, randf_range(-7.0, 7.0))
+
+func say(text: String, x: float, h: float, size: float, color := Color.WHITE, ttl := 0.95) -> void:
+	if words.size() > 6:
+		words.pop_front()
+	var o := Word.new()
+	o.text = text
+	o.x = x
+	o.h = h
+	o.size = size
+	o.color = color
+	o.ttl = ttl
+	words.append(o)
+
+## A big word in the middle of the screen.
+func shout(text: String, size: float, color := Color.WHITE, ttl := 0.95) -> void:
+	say(text, 0.0, 0.0, size, color, ttl)
+	words[words.size() - 1].fixed = true
+
+func jolt(n: float) -> void:
+	if Save.settings.shake:
+		shake = maxf(shake, n)
+
+func feel(m: String, time: float) -> void:
+	mood = m
+	mood_t = time
+
+func poke(pos: Vector2) -> void:
+	pokes.append(Vector3(pos.x, pos.y, 0.0))
+
+
+# ---------------- turn what happened into pictures and sounds ----------------
+
+func on(e: Dictionary) -> void:
+	var c := g.cat
+	var nose := c.x + g.front()
+	const GOLD := Color("ffd84d")
+	const PINK := Color("ff9db0")
+	match e.type:
+		"tap":
+			Sound.play("tap", 0.9 + 0.7 * clampf(c.v / 520.0, 0.0, 1.0))
+			jig_v.y += 14.0 * (0.3 + fat)
+			sv += 0.5 if e.has("soft") else 0.28
+			if e.has("soft"):
+				dust(c.x - 34.0, 2.0, 1, -80.0)
+			elif c.ground and randf() < 0.55:
+				dust(c.x - 40.0, 0.0, 1, -c.ve * 0.25, 5.0)
+		"go":
+			Sound.play("go")
+			shout("GO!", 52.0, GOLD, 0.7)
+			dust(c.x - 30.0, 0.0, 9, -170.0, 9.0)
+			sv -= 2.4
+		"jump":
+			Sound.play("jump2" if e.second else "jump")
+			sv += 3.4
+			dust(c.x, c.h, 7 if e.second else 5, -60.0)
+		"slam":
+			Sound.play("slam")
+			sv += 2.0
+		"land":
+			sv -= 3.0 + 2.0 * fat
+			jig_v.y -= 90.0 + 120.0 * fat
+			Sound.play("thud" if e.strong else "land")
+			dust(c.x, 0.0, 14 if e.strong else 5, 0.0, 9.0 if e.strong else 6.0, 330.0 if e.strong else 130.0)
+			if e.strong:
+				jolt(5.0 + 5.0 * minf(1.0, fat))
+				bit("ring", c.x + 20.0, 3.0, 0.4, 90.0 + 110.0 * minf(1.2, fat), Color(1.0, 0.98, 0.92, 0.8))
+				Save.buzz(18)
+		"spawn":
+			if not e.m.decoy:
+				Sound.play("spawn", randf_range(0.9, 1.15))
+				dust(e.m.x, 0.0, 6)
+		"wave":
+			if e.boss:
+				Sound.play("boss")
+				Sound.music("boss")
+				jolt(6.0)
+			elif g.endless:
+				Sound.music(D.WORLDS[g.world].id)
+			if g.endless and int(e.n) % 10 == 5:
+				Art.fetch_early("mice/" + String(Chase.FEAST_BOSSES[(int(e.n) / 10) % 5]))
+		"trip":
+			Sound.play("trip")
+			dust(e.m.x, 0.0, 4)
+		"sprint":
+			Sound.play("sprint")
+			dust(e.m.x - 16.0, 0.0, 5, -90.0)
+		"drop": Sound.play("drop")
+		"stomp":
+			Sound.play("stomp")
+			jolt(4.0 if e.has("soft") else 7.0)
+			dust(e.m.x, 0.0, 9, 0.0, 8.0, 240.0)
+		"hop":
+			Sound.play("hop")
+			dust(e.m.x, 0.0, 3)
+		"dive", "rise":
+			Sound.play(e.type)
+			burst("shard", e.m.x, 4.0, 7 if e.type == "dive" else 12, 160.0, 6.0, [Color("8a5a3a"), Color("a9744c"), Color("64402a")])
+		"throw": Sound.play("throw")
+		"vanish":
+			Sound.play("vanish")
+			for x: float in [e.from, e.m.x]:
+				for i in 9:
+					bit("smoke", x + randf_range(-15.0, 15.0), 14.0 + randf() * 30.0 * e.m.scale, randf_range(0.5, 0.8), randf_range(10.0, 19.0), Color("5a5480"), randf_range(-30.0, 30.0), randf_range(20.0, 60.0))
+			say("POOF", e.from, 60.0, 17.0, Color("cfc7ff"), 0.6)
+		"fade": Sound.play("fade")
+		"roll": Sound.play("roll")
+		"summon":
+			Sound.play("summon")
+			say("GUARDS!", e.m.x - 20.0, 170.0, 20.0, PINK)
+		"rocket":
+			Sound.play("rocket")
+			dust(e.m.x - 30.0, 60.0, 6, 0.0, 6.0, 90.0, Color(0.9, 0.93, 0.96, 0.8))
+		"laser":
+			Sound.play("beam")
+			jolt(4.0)
+		"hover": Sound.play("hover")
+		"break":
+			Sound.play("break")
+			jolt(12.0)
+			burst("shard", e.m.x, 50.0, 26, 330.0, 9.0, [Color("c3cede"), Color("8b9bb3"), Color("ff6a55"), Color("ffd24a")], 620.0, 1.0)
+			burst("star", e.m.x, 50.0, 8, 240.0, 7.0, [GOLD])
+			say("EJECT!", e.m.x, 130.0, 26.0, GOLD)
+			Save.buzz(90)
+		"bonk":
+			Sound.play({"trap": "snaptrap", "slip": "slip"}.get(e.kind, "bonk"))
+			if e.kind == "trap":
+				Sound.play("bonk")
+			Save.buzz(45)
+			jolt(9.0)
+			sv -= 3.0
+			feel("dizzy", 0.65)
+			burst("star", nose - 10.0, c.h + 50.0, 6, 180.0, 7.0, [GOLD])
+			dust(c.x, 0.0, 7)
+			say({"trap": "SNAP!", "slip": "WHOOPS"}.get(e.kind, "BONK!"), c.x + 30.0, 118.0, 24.0, Color("ff8f7a"))
+			if e.what != null and e.what.state == "knocked":
+				e.what.vx = c.ve * 0.5 + 120.0
+				e.what.fly = 260.0
+				e.what.tumbling = true
+		"goo", "cheesed":
+			var cheese: bool = e.type == "cheesed"
+			Sound.play("splat" if cheese else "goo")
+			Save.buzz(30)
+			sv -= 1.5
+			say("STUCK!", c.x + 20.0, 112.0, 20.0, GOLD if cheese else Color("c4f06a"))
+			if cheese:
+				burst("blob", nose, 40.0, 9, 170.0, 7.0, [Color("ffd24a"), Color("eda92c")])
+				for i in 4:
+					splats.append(Vector4(randf_range(0.16, 0.84), randf_range(0.12, 0.5), randf_range(26.0, 56.0), 0.0))
+			else:
+				burst("blob", c.x + 20.0, 6.0, 8, 150.0, 7.0, [Color("a8e05f"), Color("79b63c")])
+		"smash":
+			Sound.play("smash")
+			var own: bool = not e.has("by")
+			if own:
+				jolt(5.0)
+				say("+" + D.fmt(e.got), e.p.x, 90.0, 17.0, GOLD)
+			burst("shard", e.p.x, e.p.tall * 0.5, 11, 260.0, 8.0, SHARDS.get(e.p.kind, [Color.WHITE]), 620.0, 0.7, c.ve * 0.5 if own else 0.0)
+		"treat":
+			Sound.play_treat()
+			bit("spark", e.p.x, e.p.h, 0.3, 10.0, Color.WHITE, 0.0, 50.0)
+		"catnip":
+			Sound.play("catnip")
+			say("CATNIP!", c.x + 30.0, 124.0, 21.0, Color("b9f27c"))
+			burst("leaf", c.x + 30.0, 60.0, 8, 150.0, 9.0, [Color("5cc36a"), Color("8fdc85")], 120.0, 1.0)
+		"milk":
+			Sound.play("milk")
+			say("+1 LIFE", c.x + 30.0, 124.0, 21.0, PINK)
+			burst("heart", c.x + 30.0, 60.0, 6, 90.0, 8.0, [Color("ff4d63")], -60.0, 1.0)
+		"charged", "caughtfish": Sound.play("charged")
+		"notoy": Sound.play("notoy")
+		"toy":
+			if e.id != "cone" and e.id != "zap":
+				Sound.play(e.id)
+		"tangle":
+			Sound.play("tangle")
+			say("TANGLED", e.m.x, 74.0 * e.m.scale, 18.0, Color("ffb3c6"))
+		"fishhit":
+			Sound.play("hurt")
+			burst("star", e.m.x, e.m.h + 24.0, 4, 150.0, 7.0, [GOLD])
+		"splat":
+			Sound.play("splat")
+			burst("blob", e.x, e.h + 8.0, 16, 260.0, 9.0, [Color("c77f3d"), Color("9c5b24"), Color("e0a05c")])
+			bit("ring", e.x, e.h + 3.0, 0.35, e.r, Color("e0a05ce6"))
+		"baitdown": dust(e.o.x, 0.0, 4)
+		"nibble":
+			Sound.play("tangle")
+			say("OOH, CHEESE", e.m.x, 74.0 * e.m.scale, 17.0, GOLD)
+		"laserpointer":
+			dot = e.m
+			say("HUH?", e.m.x, 78.0 * e.m.scale + e.m.h, 19.0, PINK)
+		"cone":
+			Sound.play("cone")
+			cone = 0.4
+			for m: Chase.Mouse in e.list:
+				burst("flake", m.x, m.h + 20.0, 8, 150.0, 6.0, [Color.WHITE, Color("8fe3ff"), Color("c9f3ff")])
+			say("BRRR!", e.list[0].x, 90.0, 22.0, Color("8fe3ff"))
+		"zap":
+			Sound.play("zap")
+			jolt(8.0)
+			flash = 0.16
+			bolt_t = 0.32
+			bolt_list = e.list
+			for m: Chase.Mouse in e.list:
+				burst("spark", m.x, m.h + 20.0, 7, 220.0, 8.0, [Color("ffe14d")], 0.0, 0.4)
+			Save.buzz(35)
+		"cuke":
+			feel("scared", 1.4)
+			jolt(5.0)
+			dust(c.x - 40.0, 0.0, 10, -220.0, 9.0)
+			cuke_x = c.x - 70.0
+			cuke_t = 0.0
+			say("NOPE!", c.x + 20.0, 136.0, 27.0, Color("8fdc85"))
+		"shaken": say("SHAKEN", e.m.x, 66.0 * e.m.scale, 16.0, Color("ffe9c0"), 0.7)
+		"pop":
+			Sound.play("pop")
+			burst("shard", e.m.x, e.m.h + 90.0, 9, 210.0, 6.0, [Color("ff5c6c"), Color("d53a50")])
+			say("POP!", e.m.x, e.m.h + 90.0, 22.0, Color("ff8f9a"))
+		"puff":
+			Sound.play("puff")
+			for i in 12:
+				bit("smoke", e.m.x + randf_range(-20.0, 20.0), 16.0 + randf() * 60.0, 0.5, 13.0, Color("8d86ab"), randf_range(-45.0, 45.0), 30.0)
+			say("FAKE!", e.m.x, 116.0, 22.0, Color("cfc7ff"))
+		"groundhit":
+			Sound.play("groundhit")
+			var colors: Dictionary = {"blob": [Color("ffd24a"), Color("eda92c")], "clod": [Color("8a5a3a"), Color("64402a")], "rocket": [Color("ffb02e"), Color("ff5f4c")], "wheel": [Color("ffd24a"), Color("f2b531")]}
+			burst("blob", e.z.x, maxf(4.0, e.z.h), 6, 160.0, 6.0, colors.get(e.z.kind, [Color("e6e0d0")]))
+			if e.z.kind == "rocket":
+				jolt(5.0)
+				dust(e.z.x, 4.0, 8, 0.0, 10.0)
+		"stompguard":
+			Sound.play("hurt")
+			say("+" + D.fmt(e.got), e.z.x, 74.0, 18.0, GOLD)
+			dust(e.z.x, 6.0, 7)
+			burst("star", e.z.x, 20.0, 4, 150.0, 7.0, [GOLD])
+		"hurt":
+			var m: Chase.Mouse = e.m
+			Sound.play("bite" if e.by == "bite" else "hurt")
+			if e.by == "bite":
+				Sound.play("hurt")
+				jolt(7.0 if m.boss else 4.0)
+				Save.buzz(16)
+				dust(m.x, 0.0, 6)
+			if m.type == "tin":
+				burst("shard", m.x, m.h + 28.0, 9, 220.0, 7.0, [Color("cdd7e3"), Color("2f8fd0"), Color("ffd24a")])
+			else:
+				burst("star", m.x, m.h + 28.0 * m.scale, 6, 220.0, 7.0, [GOLD])
+			say("CHOMP!" if m.boss else "CLANK!", m.x, 74.0 * m.scale + m.h, 25.0 if m.boss else 20.0)
+		"catch": _on_catch(e, c, GOLD)
+		"escape":
+			Sound.play("escape")
+			if e.m.type != "gold":
+				feel("sad", 1.3)
+				Save.buzz(60)
+			shout("GOLDIE GOT AWAY" if e.m.type == "gold" else "IT GOT AWAY", 25.0, Color("ffb3a6"), 1.2)
+			hole_x = e.m.hole
+			hole_t = 0.0
+		"zoomies":
+			Sound.play("zoomies")
+			shout("ZOOMIES!", 44.0, Color("ffe14d"), 1.1)
+			jolt(6.0)
+			dust(c.x - 30.0, 0.0, 12, -240.0, 10.0)
+			burst("spark", c.x, 40.0, 12, 260.0, 9.0, [Color("ffe14d"), Color.WHITE], 0.0)
+			Save.buzz(30)
+		"won":
+			Sound.play("won")
+			feel("happy", 9.0)
+			var boss: bool = not g.endless and g.level.boss
+			shout("WORLD CLEARED!" if boss else "LEVEL CLEARED!", 32.0, GOLD, 2.0)
+			for i in 46:
+				bit("confetti", c.x + randf_range(-105.0, 315.0), randf_range(330.0, 510.0), 2.0, 6.0, [Color("ff5f4c"), GOLD, Color("38c6c0"), PINK, Color.WHITE][i % 5], c.ve * 0.5 + randf_range(-60.0, 60.0), randf_range(-130.0, -40.0), 60.0, randf_range(-6.0, 6.0))
+		"lost":
+			Sound.play("lost")
+			feel("sad", 9.0)
+			shout("THE BOSS ESCAPED" if e.boss else "OUT OF LIVES", 30.0, Color("ffb3a6"), 2.0)
+		"world": fade = 1.0
+		"snack":
+			Sound.play("snack")
+			if e.id == "idol":
+				Art.sheet("mice/gold")
+
+func _on_catch(e: Dictionary, c: Chase.Cat, gold: Color) -> void:
+	var m: Chase.Mouse = e.m
+	Sound.play("bosscatch" if m.boss else "catch%d" % clampi(e.streak, 1, 8))
+	Save.buzz(120 if m.boss else 22)
+	jolt(16.0 if m.boss else 5.0)
+	sv -= 2.6
+	jig_v.y -= 130.0
+	fat_v += 0.55 + m.fat * 3.0
+	burst("spark" if m.type == "gold" else "star", m.x, m.h + 24.0, 22 if m.boss else 7, 360.0 if m.boss else 210.0, 7.0, [gold, Color.WHITE, Color("ff9db0")])
+	for i in (14 if m.boss else (12 if m.type == "gold" else 4)):
+		bit("treat", m.x, m.h + 24.0, 0.9, 8.0, Color.WHITE, randf_range(-66.0, 154.0), randf_range(190.0, 390.0), 700.0, 8.0)
+	dust(m.x, 4.0, 8)
+	say("+" + D.fmt(e.got), m.x - 10.0, m.h + 70.0, 36.0 if m.boss else 25.0, gold, 1.1)
+	if m.boss:
+		shout("BOSS DOWN!", 40.0, Color("ff9db0"), 1.5)
+		flash = 0.22
+	elif e.air:
+		shout("AIR POUNCE!", 30.0, Color("8fe3ff"), 0.85)
+	elif e.streak >= 3:
+		shout("%d IN A ROW" % e.streak, 25.0, Color.WHITE, 0.85)
+	else:
+		shout(["CHOMP!", "GULP!", "GOTCHA!", "NOM!"][randi() % 4], 25.0, Color.WHITE, 0.85)
+
+
+# ---------------- movement of everything that is only for show ----------------
+
+func update(dt: float, moving: bool) -> void:
+	if g == null:
+		return
+	var c := g.cat
+	t += dt
+	if fade > 0.0:
+		if fade < 0.55 and _drop.id != D.WORLDS[g.world].id:
+			_set_world(g.world)
+		fade = maxf(0.0, fade - dt * 1.2)
+	var run := clampf((c.ve - 50.0) / 270.0, 0.0, 1.0)
+	if moving and c.ve > 12.0:
+		phase += clampf(c.ve * 0.0092, 0.4, 4.6) * dt
+
+	# springs: belly, squash, and the way a meal makes the cat swell
+	var acc := clampf((c.ve - last_v) / maxf(dt, 0.004), -2600.0, 2600.0)
+	last_v = c.ve
+	var soft := 0.35 + minf(1.4, fat)
+	jig_v.x += (-jig.x * 190.0 - jig_v.x * 9.0 - acc * 0.05 * soft) * dt
+	jig_v.y += (-jig.y * 230.0 - jig_v.y * 9.0 + sin(phase * TAU * 2.0) * 420.0 * run * soft * (1.0 if c.ground else 0.0)) * dt
+	jig += jig_v * dt
+	jig = jig.clamp(Vector2(-9.0, -8.0) * soft, Vector2(9.0, 9.0) * soft)
+	sv += ((1.0 - sy) * 260.0 - sv * 15.0) * dt
+	sy = clampf(sy + sv * dt, 0.72, 1.24)
+	sx = 1.0 / sqrt(sy)
+	fat_v += ((c.fat - fat) * 90.0 - fat_v * 9.0) * dt
+	fat = clampf(fat + fat_v * dt, 0.0, 2.6)
+	air = _to(air, 0.0 if c.ground else 1.0, 18.0, dt)
+	if c.ground and air < 0.02:
+		air = 0.0
+	tilt = _to(tilt, (0.12 if c.stun > 0.0 else 0.0) if c.ground else clampf(-c.vh / 1900.0, -0.32, 0.3), 12.0, dt)
+	blink -= dt
+	if blink < -0.13:
+		blink = randf_range(1.6, 4.6)
+	mood_t -= dt
+	trail.append(Vector2(t, c.h))
+	while trail.size() > 90:
+		trail.pop_front()
+
+	# camera
+	var m := g.target()
+	var gap := g.gap_to(m) if m != null else 300.0
+	var want := 0.9 if c.ve > 420.0 else 1.0
+	if m != null:
+		want = clampf(w * 0.97 / (_focus() + g.front() + maxf(120.0, gap) + 62.0 * m.scale), 0.78, 1.1)
+	if g.phase == "ready":
+		want = 1.12
+	zoom = _to(zoom, want, 2.6, dt)
+	focus = _to(focus, _focus() * (1.0 - 0.16 * run), 2.0, dt)
+	cam = c.x
+	shake = maxf(0.0, shake - dt * 34.0)
+	flash = maxf(0.0, flash - dt)
+	cone = maxf(0.0, cone - dt)
+	bolt_t = maxf(0.0, bolt_t - dt)
+	if dot != null and (dot.dead or dot.daze <= 0.0):
+		dot = null
+	if cuke_t >= 0.0:
+		cuke_t = cuke_t + dt if cuke_t < 1.6 else -1.0
+	if hole_t >= 0.0:
+		hole_t = hole_t + dt if hole_t < 3.0 else -1.0
+	for p in g.props:
+		if p.tumbling:
+			p.fly -= 900.0 * dt
+			p.off = maxf(0.0, p.off + p.fly * dt)
+			p.slide += p.vx * dt * (1.0 if p.off > 0.0 else 0.2)
+			if p.off > 0.0:
+				p.turn += 7.0 * dt
+
+	_leave_trail(c, dt, moving)
+	if moving and c.ground and run > 0.4 and randf() < dt * 13.0:
+		dust(c.x - 34.0, 0.0, 1, -c.ve * 0.1, 4.6)
+	if g.zooming() and moving and randf() < dt * 40.0:
+		bit("spark", c.x - 40.0 + randf() * 70.0, c.h + randf() * 80.0, 0.4, 8.0, Color("ffe14d") if randf() < 0.5 else Color.WHITE, -40.0)
+	for i in range(bits.size() - 1, -1, -1):
+		var b := bits[i]
+		b.life -= dt
+		if b.life <= 0.0:
+			bits.remove_at(i)
+			continue
+		b.vh -= b.g * dt
+		b.x += b.vx * dt
+		b.h += b.vh * dt
+		b.rot += b.vr * dt
+		if b.h < 0.0 and b.g > 200.0:
+			b.h = 0.0
+			b.vh *= -0.35
+			b.vx *= 0.6
+	for i in range(words.size() - 1, -1, -1):
+		words[i].t += dt
+		if words[i].t >= words[i].ttl:
+			words.remove_at(i)
+	for i in range(splats.size() - 1, -1, -1):
+		splats[i].w += dt
+		if splats[i].w > 1.7:
+			splats.remove_at(i)
+	for i in range(pokes.size() - 1, -1, -1):
+		pokes[i].z += dt
+		if pokes[i].z > 0.4:
+			pokes.remove_at(i)
+	_pose_mice(dt, moving)
+	Sound.hurry(g.zooming())
+	_place()
+
+static func _to(from: float, to: float, rate: float, dt: float) -> float:
+	return to + (from - to) * exp(-rate * dt)
+
+func _leave_trail(c: Chase.Cat, dt: float, moving: bool) -> void:
+	trail_t -= dt
+	if not TRAILS.has(look.trail) or not moving or c.ve < 120.0 or trail_t > 0.0:
+		return
+	trail_t = TRAILS[look.trail][0]
+	var kind: String = TRAILS[look.trail][1]
+	var x := c.x - 46.0 - 14.0 * minf(1.0, fat)
+	var h := c.h + 12.0 + randf() * 38.0
+	match kind:
+		"pawprint": bit(kind, x, c.h, 1.1, 9.0, Color(D.INK, 0.75))
+		"heart": bit(kind, x, h, 0.8, 9.0, Color("ff5f8a"), c.ve * 0.25, 34.0)
+		"bubble": bit(kind, x, h, 0.8, 9.0, Color("e9fbff"), c.ve * 0.25, 34.0)
+		"leaf": bit(kind, x, h, 0.9, 10.0, LEAF_COLORS[randi() % 4], c.ve * 0.25, 8.0, 46.0, randf_range(-3.0, 3.0))
+		"bone": bit(kind, x, h, 0.8, 8.0, Color.WHITE, c.ve * 0.25, 8.0, 90.0, randf_range(-3.0, 3.0))
+		"ember": bit(kind, x, h, 0.7, 6.0, Color("ff9a2e"), c.ve * 0.25, 60.0)
+		"spark": bit(kind, x, h, 0.8, 9.0, [Color("ffe14d"), Color.WHITE, Color("c9b6ff")][randi() % 3], c.ve * 0.25, 8.0)
+
+func _pose_mice(dt: float, moving: bool) -> void:
+	for m in g.mice:
+		var v: MouseArt.Pose = poses.get(m.id)
+		if v == null:
+			v = MouseArt.Pose.new()
+			v.phase = randf()
+			poses[m.id] = v
+		var gap := g.gap_to(m)
+		if moving and absf(m.v) > 14.0:
+			v.phase += clampf(absf(m.v) * 0.0135 / sqrt(m.scale), 0.3, 5.4) * dt
+		v.panic = _to(v.panic, 1.0 if gap < 150.0 and not m.boss else 0.0, 7.0, dt)
+		v.sees = _to(v.sees, 1.0 if gap < 330.0 else 0.0, 6.0, dt)
+	if poses.size() > 40:
+		var alive: Dictionary = {}
+		for m in g.mice:
+			alive[m.id] = poses[m.id]
+		poses = alive
+
+## Moves the layers into place and asks for a repaint.
+func _place() -> void:
+	var off := Vector2.ZERO
+	var k := 1.0
+	if shake > 0.0:
+		# a hair bigger while it shakes, so the edges never show
+		off = Vector2(randf_range(-0.5, 0.5), randf_range(-0.4, 0.4)) * shake
+		k = 1.0 + 1.1 * shake / w
+	off += Vector2(w, vh) * (1.0 - k) * 0.5
+	if g.stats.mirror:
+		_stage.transform = Transform2D(Vector2(-k, 0.0), Vector2(0.0, k), Vector2(w * k, 0.0) + off)
+	else:
+		_stage.transform = Transform2D(Vector2(k, 0.0), Vector2(0.0, k), off)
+	if _checker.visible:
+		_checker.position = Vector2(-4.0, ground)
+		_checker.size = Vector2(w + 8.0, vh - ground + 8.0)
+		var mat: ShaderMaterial = _checker.material
+		mat.set_shader_parameter("size", _checker.size / zoom)
+		mat.set_shader_parameter("mid", (focus + 4.0) / zoom)
+		mat.set_shader_parameter("cam", fposmod(cam, 184.0))
+	_night.visible = g.stats.dark
+	if _night.visible:
+		var mat: ShaderMaterial = _night.material
+		mat.set_shader_parameter("size", Vector2(w, vh))
+		mat.set_shader_parameter("cat", Vector2(_sx(g.cat.x), ground - g.cat.h * zoom - 40.0))
+		mat.set_shader_parameter("dir", -1.0 if g.stats.mirror else 1.0)
+		var spots := PackedVector3Array()
+		for m in g.mice:
+			if spots.size() < 6:
+				spots.append(Vector3(_sx(m.x), ground - m.h * zoom - 20.0, 100.0 if m.boss else 46.0))
+		while spots.size() < 6:
+			spots.append(Vector3(-999.0, 0.0, 1.0))
+		mat.set_shader_parameter("spots", spots)
+	_back.queue_redraw()
+	_world.queue_redraw()
+	_front.queue_redraw()
+
+
+# ---------------- drawing ----------------
+
+## World x to view x (inside the zoomed layers) and to screen x.
+func _x(x: float) -> float:
+	return focus / zoom + (x - cam)
+
+func _sx(x: float) -> float:
+	var s := _x(x) * zoom
+	return w - s if g.stats.mirror else s
+
+func _seen(x: float, margin := 90.0) -> bool:
+	var s := _x(x)
+	return s > -margin and s < w / zoom + margin
+
+func _base() -> Transform2D:
+	return Transform2D(0.0, Vector2(zoom, zoom), 0.0, Vector2(0.0, ground))
+
+func _paint_back(ci: CanvasItem) -> void:
+	if g == null:
+		return
+	_pen.begin(ci, _base())
+	_drop.draw(_pen, w / zoom + 1.0, ground / zoom + 6.0, (vh - ground) / zoom + 8.0, zoom, focus / zoom, cam, t)
+
+func _paint_world(ci: CanvasItem) -> void:
+	if g == null:
+		return
+	var p := _pen2
+	p.begin(ci, _base())
+	if hole_t >= 0.0 and _seen(hole_x):
+		p.img_at(Art.things, "hole", _x(hole_x), 0.0)
+	for m in g.mice:
+		if is_finite(m.hole) and _seen(m.hole):
+			p.img_at(Art.things, "hole", _x(m.hole), 0.0, 1.6 if m.boss else 1.0)
+	for o in g.props:
+		if o.state != "broken" and _seen(o.x + o.slide):
+			_paint_prop(p, o)
+	for o in g.pickups:
+		if _seen(o.x):
+			_paint_pickup(p, o)
+	if cuke_t >= 0.0:
+		p.img_at(Art.things, "toy_cuke", _x(cuke_x), -12.0, 1.2, cuke_t * 1.5)
+	for z in g.hazards:
+		if z.kind != "laser" and _seen(z.x):
+			_paint_hazard(p, z)
+	_paint_friends(p)
+	for m in g.mice:
+		if _seen(m.x, 170.0) and poses.has(m.id):
+			MouseArt.draw(p, m, poses[m.id], _x(m.x), t)
+	for o in g.shots:
+		if _seen(o.x):
+			_paint_shot(p, o)
+	_paint_cat(p)
+	_paint_effects(p)
+	_paint_bits(p)
+
+func _paint_prop(p: Pen, o: Chase.Thing) -> void:
+	var x := _x(o.x + o.slide)
+	if o.type == "solid":
+		p.oval(x, 2.0, o.w * 0.62, 5.0, Color(SHADE, 0.25))
+	var n := 0
+	if o.kind in ["flowerpot", "vent", "barrel", "slime", "dish"]:
+		n = int(fposmod(t * {"flowerpot": 0.5, "vent": 1.2, "barrel": 0.4, "slime": 0.5, "dish": 0.25}[o.kind] + o.id * 0.3, 1.0) * 4.0) % 4
+	p.img_at(Art.things, "prop_%s_%d" % [o.kind, n], x, -o.off, 1.0, o.turn)
+
+func _paint_pickup(p: Pen, o: Chase.Thing) -> void:
+	var x := _x(o.x)
+	match o.kind:
+		"treat": p.img_at(Art.things, "treat", x, -o.h + sin(o.t * 4.0 + o.x * 0.02) * 3.0, 1.0, -0.15 + sin(o.t * 3.0 + o.x * 0.02) * 0.15)
+		_:
+			var y := -o.h + sin(o.t * 3.0) * 4.0
+			p.oval(x, y, 25.0, 25.0, Color(0.79, 1.0, 0.6, 0.35 + 0.15 * sin(o.t * 6.0)) if o.kind == "catnip" else Color(1, 1, 1, 0.4))
+			p.img_at(Art.things, o.kind, x, y)
+
+func _paint_hazard(p: Pen, z: Chase.Thing) -> void:
+	var x := _x(z.x)
+	if z.h > 0.0:
+		p.oval(x, 2.0, 12.0, 3.0, Color(SHADE, 0.25))
+	match z.kind:
+		"trap": p.img_at(Art.things, "trap", x, 0.0)
+		"shock":
+			p.oval(x, 1.0, 26.0, 3.0, Color(SHADE, 0.25))
+			p.img_at(Art.things, "shock_%d" % clampi(int(z.t * 14.0), 0, 2), x, 0.0, 1.0 + 0.06 * sin(z.t * 30.0))
+		"wheel": p.img_at(Art.things, "wheel", x, -z.r, 1.0, -z.t * 9.0)
+		"guard":
+			p.push()
+			p.move(x, 0.0)
+			p.size(-1.1, 1.1)
+			p.img(Art.sheet("mice/guard"), "run_%d" % (int(fposmod(z.t * 2.6 + z.id * 0.2, 1.0) * 8.0) % 8))
+			p.pop()
+		"rocket":
+			p.push()
+			p.move(x, -z.h)
+			# the sprite flies left, nose first
+			p.turn(Vector2(-z.vx, z.vh).angle())
+			p.img(Art.things, "rocket_%d" % (int(z.t * 30.0) % 2))
+			p.pop()
+		_: p.img_at(Art.things, z.kind, x, -z.h, 1.0, z.t * (18.0 if z.kind == "star" else 7.5))
+
+func _paint_shot(p: Pen, o: Chase.Thing) -> void:
+	var x := _x(o.x)
+	p.oval(x, 2.0, o.r * 0.8, 3.4, Color(SHADE, 0.22))
+	match o.kind:
+		"yarn": p.img_at(Art.things, "toy_yarn", x, -o.h, o.r / 17.0, o.t * 14.0)
+		"fish": p.img_at(Art.things, "toy_fish", x, -o.h, 1.0, o.t * 22.0)
+		"hairball": p.img_at(Art.things, "toy_hairball", x, -o.h, o.r / 17.0, o.t * 9.0)
+		"bait": p.img_at(Art.things, "wedge", x, -o.h - (8.0 if o.down else 0.0), 1.25, 0.0 if o.down else o.t * 8.0)
+
+func _paint_cat(p: Pen) -> void:
+	var c := g.cat
+	var x := _x(c.x)
+	var m := g.target()
+	var gap := g.gap_to(m) if m != null else 999.0
+	var o := CatArt.Look.new()
+	o.fur = look.fur
+	o.hat = look.hat
+	o.face = look.face
+	o.neck = look.neck
+	o.fat = fat
+	o.t = t
+	o.run = clampf((c.ve - 50.0) / 270.0, 0.0, 1.0)
+	o.phase = phase
+	o.air = air
+	o.rise = clampf(c.vh / 700.0, -1.0, 1.0)
+	o.tilt = tilt
+	o.sx = sx
+	o.sy = sy
+	o.jig = jig
+	o.lunge = c.lunge * 5.0
+	o.chomp = sin(c.chomp / 0.3 * PI) if c.chomp > 0.0 else 0.0
+	o.blink = blink < 0.0
+	if g.phase == "ready":
+		o.mood = "focus"
+		o.wiggle = 0.35 + c.wiggle
+		o.head_bob = 6.0 + 4.0 * c.wiggle
+	elif c.stun > 0.02:
+		o.mood = "dizzy"
+	elif c.boost > 0.0:
+		o.mood = "scared"
+	elif g.zooming():
+		o.mood = "wild"
+	elif mood_t > 0.0:
+		o.mood = mood
+	elif gap < 300.0:
+		o.mood = "focus"
+	var s := 1.0 - minf(0.5, c.h / 420.0)
+	p.oval(x + 6.0, 3.0, (42.0 + 16.0 * minf(1.4, fat)) * s, 7.0 * s, Color(SHADE, 0.3))
+	if g.zooming() or c.boost > 0.0:
+		var ghost := CatArt.Look.new()
+		for k: String in ["fur", "fat", "t", "run", "air", "rise", "tilt", "sx", "sy", "mood"]:
+			ghost.set(k, o.get(k))
+		ghost.bare = true
+		for q: Vector2 in [Vector2(62.0, 0.16), Vector2(32.0, 0.3)]:
+			ghost.phase = phase - q.x * 0.004
+			p.alpha = q.y
+			p.push()
+			p.move(x - q.x, -c.h)
+			CatArt.draw_run(p, ghost)
+			p.pop()
+		p.alpha = 1.0
+	if g.world >= 2 and look.fur in ["midnight", "galaxy"]:
+		# moonlight, so a dark cat stands out from a dark place
+		p.img_at(Art.bits, "glow", x + 8.0, -c.h - 42.0 - 14.0 * minf(1.2, fat), 1.75 + 0.35 * minf(1.4, fat), 0.0, Color(0.72, 0.82, 1.0, 0.42))
+	p.push()
+	p.move(x, -c.h)
+	if c.inv > 0.0 and c.stun <= 0.0 and sin(t * 40.0) > 0.3:
+		p.alpha = 0.55
+	CatArt.draw_run(p, o)
+	p.alpha = 1.0
+	p.pop()
+	if c.slow > 0.0:
+		for i in 3:
+			p.oval(x - 20.0 + i * 24.0, -4.0 - absf(sin(t * 2.0 + i * 2.1)) * 5.0, 11.0, 5.0, Color(1.0, 0.82, 0.29, minf(1.0, c.slow * 2.0)))
+
+## Kittens and the robot vacuum trot along behind.
+func _paint_friends(p: Pen) -> void:
+	var s := Art.sheet("cat/kittens")
+	var base := g.cat.x - 78.0 - 16.0 * minf(1.4, fat)
+	var list: Array = []
+	for i in kittens:
+		list.append([["smoky", "calico", "snowball"][i], base - i * 38.0 - sin(t * 2.0 + i) * 4.0, 0.11 + i * 0.09])
+	if g.snacks.has("whistle"):
+		list.append(["midnight", base - kittens * 38.0, 0.4])
+	if has_vacuum:
+		var vx := _x(base - list.size() * 38.0 - 10.0)
+		var hop := absf(sin(t * 9.0)) * 1.4
+		p.oval(vx, 2.0, 22.0, 4.0, Color(SHADE, 0.25))
+		p.img_at(Art.things, "vacuum", vx, -13.0 - hop, 0.9)
+		p.img_at(s, "tuxedo_sit_" + ("happy" if g.zooming() else "calm"), vx, -21.0 - hop, 0.5)
+	for i in range(list.size() - 1, -1, -1):
+		var up := _past_height(list[i][2])
+		var x := _x(list[i][1])
+		p.oval(x, 2.0, 17.0, 3.4, Color(SHADE, 0.25))
+		var id: String = list[i][0] + ("_air" if up > 3.0 else "_run_%d" % (int(fposmod(phase * 1.35 + i * 0.3, 1.0) * 8.0) % 8))
+		p.img_at(s, id, x, -up)
+
+func _past_height(ago: float) -> float:
+	for i in range(trail.size() - 1, -1, -1):
+		if trail[i].x <= t - ago:
+			return trail[i].y
+	return 0.0
+
+func _paint_effects(p: Pen) -> void:
+	var c := g.cat
+	for m in g.mice:
+		if m.act == "charge" and m.at0 > 0.0:
+			var q := 1.0 - m.at / m.at0
+			p.rect(-20.0, -24.0, _x(m.x) + 20.0, 5.0 * q + 1.0, Color(1.0, 0.37, 0.54, 0.25 + 0.35 * absf(sin(t * 20.0))))
+	for z in g.hazards:
+		if z.kind == "laser" and z.aim != null:
+			var a := clampf(z.life / 0.12, 0.0, 1.0)
+			var wide := 13.0 + 5.0 * sin(t * 70.0)
+			var y := -20.0 - sin(t * 60.0)
+			var line := PackedVector2Array([Vector2(-40.0, y), Vector2(_x(z.aim.x) + 26.0, y)])
+			p.stroke(line, wide, Color(1.0, 0.37, 0.54, a))
+			p.stroke(line, wide * 0.5, Color(1, 1, 1, a))
+	if dot != null and dot.daze > 0.0:
+		var at := Vector2(_x(c.x + g.front() + 34.0 + sin(t * 13.0) * 16.0), -5.0 - absf(sin(t * 9.0)) * 6.0)
+		p.stroke(PackedVector2Array([Vector2(_x(c.x) + 10.0, -c.h - 50.0), at]), 2.0, Color(1.0, 0.3, 0.39, 0.4))
+		p.oval(at.x, at.y, 12.0, 6.0, Color(1.0, 0.3, 0.39, 0.4))
+		p.oval(at.x, at.y, 6.0, 4.0, Color("ff2d4a"))
+		p.oval(at.x, at.y, 2.6, 1.8, Color.WHITE)
+	if cone > 0.0:
+		var q := 1.0 - cone / 0.4
+		var far := 460.0 * (1.0 - pow(1.0 - q, 3.0))
+		var x := _x(c.x + g.front())
+		p.ci.draw_set_transform_matrix(p.m)
+		p.ci.draw_colored_polygon(PackedVector2Array([Vector2(x, -c.h - 40.0), Vector2(x + far + 1.0, -190.0), Vector2(x + far + 1.0, 10.0), Vector2(x, -c.h - 30.0)]), Color(0.79, 0.95, 1.0, 0.5 * (1.0 - q)))
+	if bolt_t > 0.0:
+		var from := Vector2(_x(c.x) + 20.0, -c.h - 60.0)
+		for m: Chase.Mouse in bolt_list:
+			var to := Vector2(_x(m.x), -m.h - 22.0 * m.scale)
+			var pts := PackedVector2Array([from])
+			for i in range(1, 7):
+				pts.append(from.lerp(to, i / 7.0) + Vector2(randf_range(-13.0, 13.0), randf_range(-17.0, 17.0)))
+			pts.append(to)
+			p.stroke(pts, 10.0, D.INK)
+			p.stroke(pts, 5.4, Color("ffe14d"))
+			p.stroke(pts, 2.0, Color.WHITE)
+			from = to
+
+func _paint_bits(p: Pen) -> void:
+	var art := Art.bits
+	var right := w / zoom + 60.0
+	for b in bits:
+		var x := _x(b.x)
+		if x < -60.0 or x > right:
+			continue
+		var y := -b.h
+		var q := clampf(b.life / b.ttl, 0.0, 1.0)
+		var c := b.color
+		match b.kind:
+			"dust": p.oval(x, y, b.size * (1.6 - q * 0.6), b.size * (1.6 - q * 0.6), Color(c, c.a * q * 0.9))
+			"smoke": p.oval(x, y, b.size * (1.5 - q * 0.5), b.size * (1.5 - q * 0.5), Color(c, q * 0.85))
+			"blob": p.oval(x, y, b.size * 0.7 * (0.5 + q * 0.5), b.size * 0.7 * (0.5 + q * 0.5), Color(c, minf(1.0, q * 2.0)))
+			"star": p.img_at(art, "starline" if c.b < 0.5 else "star", x, y, b.size / 12.0, b.rot, Color(1, 1, 1, minf(1.0, q * 2.0)) if c.b < 0.5 else Color(c, minf(1.0, q * 2.0)))
+			"spark": p.img_at(art, "spark", x, y, b.size / 16.0 * (0.4 + q * 0.6), 0.0, Color(c, q))
+			"flake": p.img_at(art, "flake", x, y, b.size / 14.0, b.rot, Color(c, q))
+			"shard": p.img_at(art, "shard", x, y, b.size / 12.0, b.rot, Color(c, minf(1.0, q * 2.0)))
+			"leaf": p.img_at(art, "leaf", x, y, b.size / 14.0, b.rot, Color(c, minf(1.0, q * 2.0)))
+			"heart": p.img_at(art, "heart", x, y, b.size / 11.0, 0.0, Color(c, minf(1.0, q * 2.0)))
+			"bubble": p.img_at(art, "bubble", x, y, b.size / 12.0 * (1.2 - q * 0.4), 0.0, Color(c, q))
+			"bone": p.img_at(Art.things, "bonebit", x, y, 0.84, b.rot, Color(1, 1, 1, minf(1.0, q * 2.0)))
+			"treat": p.img_at(Art.things, "treat", x, y, b.size / 11.0, b.rot, Color(1, 1, 1, minf(1.0, q * 3.0)))
+			"ember": p.oval(x, y, b.size * q, b.size * q, Color("ffe14d") if q > 0.6 else (Color("ff9a2e") if q > 0.3 else Color("ff5f4c")))
+			"pawprint":
+				p.push()
+				p.move(x, 5.0)
+				p.size(b.size / 14.0, b.size / 14.0 * 0.42)
+				p.turn(PI * 0.5)
+				p.img(art, "paw", Color(c, c.a * q))
+				p.pop()
+			"confetti":
+				p.push()
+				p.move(x, y)
+				p.turn(b.rot)
+				p.size(b.size / 10.0, b.size / 10.0 * (absf(cos(b.rot * 2.0)) + 0.15))
+				p.img(art, "confetti", Color(c, minf(1.0, q * 3.0)))
+				p.pop()
+			"ring":
+				var r := b.size * (1.0 - pow(q, 3.0)) / 50.0
+				p.push()
+				p.move(x, y)
+				p.size(r, r * 0.16)
+				p.img(art, "ring", Color(c, c.a * q))
+				p.pop()
+
+func _paint_front(ci: CanvasItem) -> void:
+	if g == null:
+		return
+	var p := _pen3
+	p.begin(ci)
+	var c := g.cat
+	var fast := g.zooming() or c.boost > 0.0
+	if fast or c.ve > 330.0:
+		var a := 0.5 if fast else clampf((c.ve - 330.0) / 400.0, 0.0, 0.3)
+		for i in (12 if fast else 6):
+			var long := 70.0 + (i * 37) % 90
+			var x := w + 120.0 - fposmod(t * 620.0 * (1.6 + (i % 4) * 0.5) + i * 173.0, w + 320.0)
+			var y := ground - 14.0 - ((i * 61) % 100) / 100.0 * minf(ground - 60.0, 330.0) * zoom
+			if g.stats.mirror:
+				x = w - x - long
+			var thick := 1.6 + (i % 3) * 0.7
+			ci.draw_set_transform_matrix(p.m)
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(x, y), Vector2(x + long * 0.5, y - thick), Vector2(x + long * 1.25, y), Vector2(x + long * 0.5, y + thick)]), Color(1, 1, 1, a))
+	_paint_arrow(p)
+	_paint_words(p)
+	for s in splats:
+		var a := clampf((1.7 - s.w) / 0.5, 0.0, 1.0)
+		var r := s.z * minf(1.0, s.w * 9.0)
+		var at := Vector2(s.x * w, s.y * vh + s.w * s.w * 26.0)
+		p.stroke(PackedVector2Array([at, at + Vector2(0.0, r * (1.0 + s.w))]), r * 0.32, Color(1.0, 0.82, 0.29, a * 0.92))
+		p.img_at(Art.bits, "splat", at.x, at.y, r / 40.0, s.x * 6.0, Color(1, 1, 1, a * 0.95))
+	for s in pokes:
+		var q := s.z / 0.4
+		p.img_at(Art.bits, "ring", s.x, s.y, (14.0 + 30.0 * q) / 50.0, 0.0, Color(1, 1, 1, 1.0 - q))
+		p.img_at(Art.bits, "paw", s.x, s.y, (10.0 + 5.0 * q) / 14.0, 0.0, Color(1, 1, 1, 1.0 - q))
+	if flash > 0.0:
+		p.rect(0.0, 0.0, w, vh, Color(1, 1, 1, minf(0.7, flash * 4.0)))
+	if fade > 0.0:
+		p.rect(0.0, 0.0, w, vh, Color(D.INK, 1.0 - absf(fade - 0.5) * 2.0))
+
+## Points at a mouse that has run out of view.
+func _paint_arrow(p: Pen) -> void:
+	var m := g.target()
+	if m == null or g.phase != "run" or _x(m.x - 26.0 * m.scale) * zoom < w - 4.0:
+		return
+	var left: bool = g.stats.mirror
+	var x := 50.0 if left else w - 50.0
+	var y := ground - 96.0
+	var k := 1.0 + 0.07 * sin(t * 9.0)
+	p.push()
+	p.move(x, y)
+	p.size(-k if left else k, k)
+	p.ci.draw_set_transform_matrix(p.m)
+	p.ci.draw_colored_polygon(PackedVector2Array([Vector2(17.0, -25.0), Vector2(17.0, 25.0), Vector2(40.0, 0.0)]), D.INK)
+	p.ci.draw_colored_polygon(PackedVector2Array([Vector2(20.0, -18.0), Vector2(20.0, 18.0), Vector2(36.0, 0.0)]), Color("ff5f4c"))
+	if left:
+		p.size(-1.0, 1.0)
+	p.img_at(Art.sheet("icons"), "face_" + m.type, 0.0, 0.0, 0.86)
+	p.pop()
+	p.word("%d M" % maxi(1, roundi(g.gap_to(m) / 55.0)), x, y + 48.0, 12.0, Color.WHITE)
+
+func _paint_words(p: Pen) -> void:
+	var line := 0.0
+	for o in words:
+		var pop := 1.0
+		if o.t < 0.16:
+			var q := o.t / 0.16 - 1.0
+			pop = 1.0 + 2.7 * q * q * q + 1.7 * q * q
+		pop *= clampf((o.ttl - o.t) / 0.13, 0.02, 1.0)
+		var wide := Pen.word_width(o.text, o.size) + o.size * 0.4
+		var x := w * 0.5
+		var y := 0.0
+		if o.fixed:
+			y = ground * 0.45 + line - 8.0 * o.t
+			line += o.size + 18.0
+			pop *= minf(1.0, (w - 24.0) / wide)
+		else:
+			x = clampf(_sx(o.x), wide * 0.5 + 6.0, maxf(wide * 0.5 + 6.0, w - wide * 0.5 - 6.0))
+			var q := clampf(o.t / o.ttl, 0.0, 1.0)
+			y = ground - (o.h + 62.0 * (1.0 - pow(1.0 - q, 3.0))) * zoom
+		p.push()
+		p.move(x, y)
+		p.size(pop, pop)
+		p.word(o.text, 0.0, o.size * 0.5, o.size, o.color)
+		p.pop()
+	p.alpha = 1.0

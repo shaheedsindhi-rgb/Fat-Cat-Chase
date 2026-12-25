@@ -1,1 +1,69 @@
-# Fat-Cat-Chase
+# Fat Cat Chase (test build 0.1)
+
+A side-scrolling clicker. The faster you tap, the faster the cat runs. Catch
+rats, get fat, and the owner pays you in treats.
+
+Made for **Godot 4.8**. No plugins needed.
+
+## Get it on your Android phone
+
+1. On the phone, open **Releases** on the page of this repository.
+2. Tap **Fat_Cat_Chase.apk** and open it when it has arrived.
+3. Android asks once whether this app may install other apps. Allow it, go back
+   and tap **Install**.
+
+It needs Android 7.0 or newer. This is a test build, so Google Play Protect may
+ask if you are sure.
+
+## A new build
+
+Every change you save in this repository makes a new app by itself. Watch it
+under **Actions**: about five minutes later the file under **Releases** is the
+new one, and it installs over the old one. After that a pretend phone plays the
+game for a few minutes, and its pictures are kept with the run.
+
+You can also open the folder in the Godot 4.8 editor, on a computer or with the
+**Godot Editor 4** app on the phone, and press play there.
+
+## Controls
+
+| | Phone | Keyboard |
+|---|---|---|
+| Run | tap anywhere, fast | Space |
+| Jump | JUMP, or flick up | Up |
+| Slam down | JUMP again in the air | Up |
+| Toy | TOY, when its ring is full | X |
+| Pause | top right, or the back button | Esc |
+
+Settings has **Hold to run** for anyone who can't or doesn't want to tap fast.
+
+## Where things are
+
+| | |
+|---|---|
+| `game/data.gd` | every number worth changing: mice, levels, toys, prices, modifiers, clothes |
+| `game/chase.gd` | the rules of a chase, without any drawing |
+| `game/chase_view.gd` | what a chase looks and sounds like |
+| `game/main.gd` | screens, lessons, saving, the back button |
+| `game/ui/` | one file for each menu |
+| `art/`, `sound/`, `fonts/` | sprite sheets, effects, music, lettering |
+| `tests/` | bots that play the game. Not part of the app |
+| `web/` | the page around the game when it runs in a browser |
+
+## Tests
+
+```
+godot --headless --path . --import
+godot --headless --path . --script res://tests/bots.gd -- quick
+godot --headless --path . --script res://tests/bots.gd -- fuzz
+godot --headless --fixed-fps 60 --path . res://tests/flow.tscn -- campaign
+godot --headless --fixed-fps 60 --path . res://tests/flow.tscn -- monkey 1
+godot --headless --fixed-fps 60 --path . res://tests/flow.tscn -- saves
+python3 tests/phone.py Fat_Cat_Chase.apk pictures     # needs an Android emulator
+```
+
+## Credits
+
+Pictures, sound effects, music and the fat lettering were made for this game.
+Menu text is DM Sans, under the SIL Open Font License (`fonts/DMSans-OFL.txt`).
+Godot Engine is under the MIT licence: https://godotengine.org/license

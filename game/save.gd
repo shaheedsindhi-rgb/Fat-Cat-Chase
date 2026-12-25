@@ -1,0 +1,230 @@
+extends Node
+## Your progress. Written to the phone after anything worth keeping, with a
+## second copy in case the first one is ever damaged.
+
+const D = preload("res://game/data.gd")
+const PATH := "user://fat_cat_chase.save"
+const COPY := "user://fat_cat_chase.backup"
+
+signal changed ## treats or anything the menus show
+
+var treats := 0.0
+var stars: Dictionary = {}        ## level number -> best stars
+var fails: Dictionary = {}        ## level number -> tries failed in a row
+var training: Dictionary = {}
+var helpers: Dictionary = {}
+var toys: Dictionary = {"yarn": 1}
+var toy := "yarn"
+var mods: Array = []
+var owned: Dictionary = {}
+var wear: Dictionary = {}
+var dex: Dictionary = {}          ## mouse -> how many caught
+var met: Dictionary = {}
+var new_mice: Array = []
+var tips: Dictionary = {}
+var fat := 0.12
+var pets := 0
+var feast_best := 0
+var feast_runs := 0
+var totals: Dictionary = {}
+var settings: Dictionary = {}
+var seen_at := 0.0
+var path := PATH                  ## tests point these somewhere else
+var copy := COPY
+
+
+func _init() -> void:
+	reset()
+
+func reset() -> void:
+	treats = 0.0
+	stars = {}
+	fails = {}
+	training = {}
+	helpers = {}
+	toys = {"yarn": 1}
+	toy = "yarn"
+	mods = []
+	owned = {"fur": ["marmalade"], "hat": ["none", "santa"], "face": ["none"], "neck": ["none"], "trail": ["none"]}
+	wear = {"fur": "marmalade", "hat": "none", "face": "none", "neck": "none", "trail": "none"}
+	dex = {}
+	met = {}
+	new_mice = []
+	tips = {}
+	fat = 0.12
+	pets = 0
+	feast_best = 0
+	feast_runs = 0
+	totals = {"caught": 0.0, "taps": 0.0, "air": 0.0, "plays": 0.0, "heaviest": 4.0}
+	settings = {"music": true, "sound": true, "buzz": true, "hold": false, "shake": true, "swap": false}
+	seen_at = Time.get_unix_time_from_system()
+
+## Keeps the sound and control choices, clears everything else.
+func start_over() -> void:
+	var keep := settings.duplicate()
+	reset()
+	settings = keep
+	commit()
+	changed.emit()
+
+func to_dict() -> Dictionary:
+	return {"v": 1, "treats": treats, "stars": stars, "fails": fails, "training": training, "helpers": helpers, "toys": toys, "toy": toy,
+		"mods": mods, "owned": owned, "wear": wear, "dex": dex, "met": met, "new_mice": new_mice, "tips": tips, "fat": fat, "pets": pets,
+		"feast_best": feast_best, "feast_runs": feast_runs, "totals": totals, "settings": settings, "seen_at": seen_at}
+
+static func _num(v: Variant, fallback: float, lo := 0.0, hi := 1.0e15) -> float:
+	if (v is float or v is int) and is_finite(float(v)):
+		return clampf(float(v), lo, hi)
+	return fallback
+
+static func _dict(v: Variant) -> Dictionary:
+	return v if v is Dictionary else {}
+
+static func _list(v: Variant) -> Array:
+	return v if v is Array else []
+
+## Rebuilds progress from anything: older versions, edited or damaged files.
+## Whatever makes no sense is dropped, whatever is missing gets a default.
+func from_dict(raw: Dictionary) -> void:
+	reset()
+	treats = _num(raw.get("treats"), 0.0)
+	for i in D.LEVEL_COUNT:
+		var n := int(_num(_dict(raw.get("stars")).get(str(i), _dict(raw.get("stars")).get(i)), 0.0, 0.0, 3.0))
+		if n > 0:
+			stars[i] = n
+		var f := int(_num(_dict(raw.get("fails")).get(str(i), _dict(raw.get("fails")).get(i)), 0.0, 0.0, 9.0))
+		if f > 0:
+			fails[i] = f
+	for id: String in D.TRAINING:
+		var n := int(_num(_dict(raw.get("training")).get(id), 0.0, 0.0, D.TRAINING[id].max))
+		if n > 0:
+			training[id] = n
+	for id: String in D.HELPERS:
+		var n := int(_num(_dict(raw.get("helpers")).get(id), 0.0, 0.0, D.HELPERS[id].max))
+		if n > 0:
+			helpers[id] = n
+	for id: String in D.TOYS:
+		var n := int(_num(_dict(raw.get("toys")).get(id), 0.0, 0.0, D.TOY_MAX))
+		if n > 0:
+			toys[id] = n
+	if raw.get("toy") is String and toys.has(raw.toy):
+		toy = raw.toy
+	for id: String in D.MODIFIERS:
+		if _list(raw.get("mods")).has(id):
+			mods.append(id)
+	for slot: String in D.WARDROBE:
+		var have := _list(_dict(raw.get("owned")).get(slot))
+		for id: String in D.WARDROBE[slot].items:
+			if have.has(id) and not owned[slot].has(id):
+				owned[slot].append(id)
+		var on: Variant = _dict(raw.get("wear")).get(slot)
+		if on is String and owned[slot].has(on):
+			wear[slot] = on
+	for id: String in D.DEX:
+		var n := int(_num(_dict(raw.get("dex")).get(id), 0.0))
+		if n > 0:
+			dex[id] = n
+		if n > 0 or _dict(raw.get("met")).has(id):
+			met[id] = 1
+		if met.has(id) and _list(raw.get("new_mice")).has(id):
+			new_mice.append(id)
+	for k: Variant in _dict(raw.get("tips")):
+		if k is String and k.length() <= 16 and tips.size() < 40:
+			tips[k] = 1
+	fat = _num(raw.get("fat"), 0.12, 0.0, 2.4)
+	pets = int(_num(raw.get("pets"), 0.0, 0.0, 999.0))
+	feast_best = int(_num(raw.get("feast_best"), 0.0))
+	feast_runs = int(_num(raw.get("feast_runs"), 0.0))
+	for k: String in totals:
+		totals[k] = _num(_dict(raw.get("totals")).get(k), totals[k])
+	for k: String in settings:
+		if _dict(raw.get("settings")).get(k) is bool:
+			settings[k] = raw.settings[k]
+	seen_at = minf(Time.get_unix_time_from_system(), _num(raw.get("seen_at"), Time.get_unix_time_from_system()))
+
+func load_file() -> void:
+	for p: String in [path, copy]:
+		if not FileAccess.file_exists(p):
+			continue
+		var parser := JSON.new()
+		if parser.parse(FileAccess.get_file_as_string(p)) == OK and parser.data is Dictionary:
+			from_dict(parser.data)
+			return
+	reset()
+
+## Call after anything worth keeping.
+func commit() -> void:
+	seen_at = Time.get_unix_time_from_system()
+	var text := JSON.stringify(to_dict())
+	# write next to the old file first, so a dead battery can't ruin both
+	var temp := path + ".new"
+	if not _store(temp, text):
+		return
+	if FileAccess.file_exists(path):
+		DirAccess.copy_absolute(path, copy)
+	if DirAccess.rename_absolute(temp, path) != OK:
+		_store(path, text)
+
+func _store(p: String, text: String) -> bool:
+	var f := FileAccess.open(p, FileAccess.WRITE)
+	if f == null:
+		return false
+	var ok := f.store_string(text)
+	f.close()
+	return ok
+
+func earn(n: float) -> void:
+	if is_finite(n) and n > 0.0:
+		treats += n
+		changed.emit()
+
+func spend(n: int) -> bool:
+	if floorf(treats) < n:
+		return false
+	treats = maxf(0.0, treats - n)
+	changed.emit()
+	return true
+
+func stars_of(i: int) -> int:
+	return stars.get(i, 0)
+
+func cleared_count() -> int:
+	return stars.size()
+
+func is_open(i: int) -> bool:
+	return i == 0 or stars_of(i - 1) > 0
+
+func next_level() -> int:
+	for i in D.LEVEL_COUNT:
+		if stars_of(i) == 0:
+			return i
+	return D.LEVEL_COUNT - 1
+
+func all_done() -> bool:
+	return stars.size() >= D.LEVEL_COUNT
+
+func feast_open() -> bool:
+	return stars_of(4) > 0
+
+func total_stars() -> int:
+	var n := 0
+	for i: int in stars:
+		n += stars[i]
+	return n
+
+func buzz(ms: int) -> void:
+	if settings.buzz:
+		Input.vibrate_handheld(ms)
+
+## What helpers earned while the game was closed. Adds it and returns it.
+func collect_away() -> Dictionary:
+	var away := maxf(0.0, Time.get_unix_time_from_system() - seen_at)
+	var rate := D.idle_per_minute(helpers)
+	seen_at = Time.get_unix_time_from_system()
+	if rate <= 0.0 or away < 60.0:
+		return {}
+	var got := floorf(rate * minf(away, D.AWAY_CAP) / 60.0)
+	if got < 1.0:
+		return {}
+	earn(got)
+	return {"got": got, "time": away}

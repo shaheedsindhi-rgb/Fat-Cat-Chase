@@ -1,0 +1,128 @@
+# Builds the Android app and puts it under Releases, then tries it on a pretend phone.
+name: Test APK
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+# all builds share one download, so only the newest one runs
+concurrency:
+  group: test-apk
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  GODOT: "4.8"
+
+jobs:
+  apk:
+    name: Build the app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Get Godot and its Android template
+        run: |
+          mkdir -p "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
+          get() { curl -fsSL --retry 3 -o "$1" "https://downloads.godotengine.org/?version=$GODOT&flavor=stable&slug=$2&platform=$3"; }
+          get godot.zip linux.x86_64.zip linux.64
+          get templates.zip export_templates.tpz templates
+          unzip -q godot.zip
+          sudo install Godot_v*_linux.x86_64 /usr/local/bin/godot
+          to="$HOME/.local/share/godot/export_templates/$GODOT.stable"
+          mkdir -p "$to"
+          unzip -q -j templates.zip templates/android_release.apk templates/version.txt -d "$to"
+          rm templates.zip
+          godot --version
+
+      - name: Get the Android tools this Godot asks for
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platform-tools" "build-tools;36.1.0" "platforms;android-36" > /dev/null
+
+      # the same key every time, so a new test build installs over the old one
+      - uses: actions/cache@v6
+        with:
+          path: ~/test-key
+          key: test-key
+
+      - name: Make a test key
+        run: |
+          mkdir -p ~/test-key
+          [ -f ~/test-key/test.keystore ] || keytool -genkeypair -keyalg RSA -keysize 2048 -validity 9999 \
+            -storetype PKCS12 -alias test -storepass android -keypass android \
+            -dname "CN=Fat Cat Chase test build" -keystore ~/test-key/test.keystore
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$HOME/test-key/test.keystore" >> "$GITHUB_ENV"
+
+      - name: Check the rules
+        run: |
+          godot --headless --path . --import
+          godot --headless --path . --script res://tests/bots.gd -- quick | tee bots.txt
+          ! grep -q PROBLEM bots.txt
+
+      - name: Build the APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: test
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-release "Android" build/Fat_Cat_Chase.apk
+          test -s build/Fat_Cat_Chase.apk
+          ls -l build
+          "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --verbose build/Fat_Cat_Chase.apk
+
+      - name: Put it under Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete test-build --yes --cleanup-tag || true
+          gh release create test-build build/Fat_Cat_Chase.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Fat Cat Chase, test build" \
+            --notes "On an Android phone: tap **Fat_Cat_Chase.apk** below, then open it to install the game."
+
+  try:
+    name: Try it on a pretend phone
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    env:
+      PHONE: "system-images;android-34;google_apis;x86_64"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Start the phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$tools/sdkmanager" --install "platform-tools" "emulator" "$PHONE" > /dev/null
+          echo no | "$tools/avdmanager" create avd --name phone --package "$PHONE" --device pixel_6
+          mkdir -p phone
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -memory 4096 > phone/emulator.txt 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Install the game and play it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download test-build --pattern Fat_Cat_Chase.apk
+          python3 tests/phone.py Fat_Cat_Chase.apk phone
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: phone
+          path: phone

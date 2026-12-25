@@ -1,0 +1,360 @@
+extends "res://tests/driver.gd"
+## Takes a picture of every screen. -- <what> <folder>
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	var what: String = args[0] if args.size() > 0 else "menus"
+	if args.size() > 1:
+		out = args[1]
+	DirAccess.make_dir_recursive_absolute(out)
+	seed(7)
+	await get_tree().process_frame
+	await call(what)
+	print("tour done, problems: ", fails)
+	get_tree().quit(1 if fails > 0 else 0)
+
+func menus() -> void:
+	await boot()
+	await wait(1.4)
+	await shot("01_title_new")
+	for i in 12:
+		await tap(Vector2(app.size.x * 0.5, app.size.y * 0.6))
+	await shot("02_petting")
+	rich(7)
+	Save.helpers = {"kitten": 7, "vacuum": 2, "gang": 1}
+	Save.toys = {"yarn": 2, "fish": 1, "hairball": 1}
+	Save.met = {"squeak": 1, "dash": 1, "snap": 1, "chunk": 1, "cheddar": 1, "boing": 1, "dig": 1, "float": 1}
+	Save.dex = {"squeak": 31, "dash": 12, "snap": 8, "chunk": 3, "cheddar": 1, "boing": 4, "dig": 2}
+	Save.new_mice = ["dig", "float"]
+	Save.fat = 0.95
+	Save.owned.hat.append("pothelm")
+	app.go("title")
+	await wait(1.5)
+	await shot("03_title_later")
+	app.open("map")
+	await wait(0.6)
+	await shot("04_map")
+	app.open("card", {"level": 7})
+	await wait(0.6)
+	await shot("05_card")
+	app.close()
+	await wait(0.3)
+	app.open("card", {"level": -1})
+	await wait(0.5)
+	await shot("06_card_feast")
+	app.go("shop")
+	await wait(0.5)
+	await shot("07_shop_training")
+	await press("Helpers")
+	await shot("08_shop_helpers")
+	await press("Toys")
+	await shot("09_shop_toys")
+	app.go("wardrobe")
+	await wait(0.9)
+	await shot("10_wardrobe")
+	await press("Hats")
+	await shot("11_hats")
+	app.go("book")
+	await wait(0.5)
+	await shot("12_book")
+	app.go("title")
+	app.open("settings")
+	await wait(0.5)
+	await shot("13_settings")
+	await press("Start over")
+	await shot("14_confirm")
+
+## The first three levels as a new player sees them.
+func lessons() -> void:
+	await boot()
+	var bot: RefCounted = load("res://tests/bot.gd").new()
+	bot.rate = 5.5
+	bot.skill = 1.0
+	bot.rng.seed = 3
+	await wait(1.0)
+	await press("Chase")
+	await wait(0.5)
+	await shot("20_ready")
+	await wait(1.7)
+	await shot("21_lesson_run")
+	await play(bot, 4.0)
+	await shot("22_running")
+	await play(bot, 60.0, func() -> bool: return app.g.caught >= 1)
+	await shot("23_caught")
+	await play(bot, 60.0, func() -> bool: return app.g.zooming())
+	await wait(0.3)
+	await shot("24_zoomies")
+	await play(bot, 90.0, func() -> bool: return app.g.phase == "won")
+	await wait(0.5)
+	await shot("25_won")
+	await wait(4.2)
+	await shot("26_result")
+	await wait(1.6)
+	await shot("27_result_paid")
+	await start(1)
+	bot.skill = 0.0
+	await play(bot, 40.0, func() -> bool: return app.hud.nudge == "jump")
+	await wait(0.25)
+	await shot("28_lesson_jump")
+	bot.skill = 1.0
+	bot.judged = {}
+	await play(bot, 40.0, func() -> bool: return app.notes.busy())
+	await wait(0.5)
+	await shot("29_new_mouse")
+	Save.stars[1] = 1
+	app.quit_chase()
+	await wait(0.8)
+	await start(2)
+	bot.toy_wait = 99.0
+	await play(bot, 40.0, func() -> bool: return app.hud.nudge == "toy")
+	await wait(0.2)
+	await shot("30_lesson_toy")
+	app.pause()
+	await wait(0.4)
+	await shot("31_pause")
+	app.resume()
+	await play(bot, 60.0, func() -> bool: return app.top() == "snack")
+	await wait(0.7)
+	await shot("32_snack")
+
+func _bot(rate := 6.0, skill := 1.0) -> RefCounted:
+	var bot: RefCounted = load("res://tests/bot.gd").new()
+	bot.rate = rate
+	bot.skill = skill
+	bot.rng.seed = 11
+	return bot
+
+## One picture every few seconds in every world.
+func worlds() -> void:
+	await boot()
+	rich(24)
+	Save.tips = {"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1}
+	for id: String in D.DEX:
+		Save.met[id] = 1
+	Save.helpers = {"kitten": 5, "vacuum": 1}
+	var looks := [["marmalade", "santa", "none", "bell", "paws"], ["calico", "flowers", "round", "scarf", "leaves"], ["midnight", "wizard", "shades", "cape", "stars"], ["robo", "pirate", "patch", "bowtie", "bubbles"], ["galaxy", "spacehelm", "none", "medal", "hearts"]]
+	var toys := ["yarn", "fish", "cone", "zap", "cuke"]
+	for w in 5:
+		var k: Array = looks[w]
+		Save.wear = {"fur": k[0], "hat": k[1], "face": k[2], "neck": k[3], "trail": k[4]}
+		Save.toy = toys[w]
+		Save.toys[toys[w]] = 3
+		await start(w * 5 + (3 if w != 2 else 2))
+		var bot := _bot(5.0, 0.85)
+		for i in 5:
+			await play(bot, 3.7)
+			await shot("4%d_%s_%d" % [w, D.WORLDS[w].id, i])
+		app.quit_chase()
+		await wait(0.8)
+
+## Every boss, once its music starts.
+func bosses() -> void:
+	await boot()
+	rich(24)
+	Save.tips = {"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1}
+	for id: String in D.DEX:
+		Save.met[id] = 1
+	for w in 5:
+		Save.toy = "bait"
+		Save.toys["bait"] = 1
+		await start(w * 5 + 4)
+		var bot := _bot(7.5, 1.0)
+		app.g.stats.tap *= 1.5
+		await play(bot, 120.0, func() -> bool: return app.g.target() != null and app.g.target().boss)
+		app.g.stats.tap /= 1.5
+		bot.rate = 5.2
+		for i in 6:
+			await play(bot, 2.6)
+			await shot("5%d_%s_%d" % [w, D.WORLDS[w].id, i])
+		app.quit_chase()
+		await wait(0.8)
+
+## How heavy is a frame? Prints the numbers that matter on a phone.
+func speed() -> void:
+	await boot()
+	rich(24)
+	Save.tips = {"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1}
+	Save.helpers = {"kitten": 9, "vacuum": 3}
+	Save.wear.trail = "stars"
+	Save.wear.neck = "cape"
+	for w in 5:
+		await start(w * 5 + 3)
+		var bot := _bot(6.5, 0.9)
+		await play(bot, 3.0)
+		var most := 0
+		var sum := 0.0
+		var n := 0
+		for i in 40:
+			await play(bot, 0.1)
+			most = maxi(most, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+			sum += Performance.get_monitor(Performance.TIME_PROCESS)
+			n += 1
+		print("%s: draw calls up to %d, script %.2f ms, pictures %.0f MB, memory %.0f MB, %d frames a second here" % [D.WORLDS[w].id, most, sum / n * 1000.0,
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0, OS.get_static_memory_usage() / 1048576.0, Engine.get_frames_per_second()])
+		app.quit_chase()
+		await wait(0.8)
+	print("home: pictures %.0f MB" % (RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0))
+
+## The screens most likely to break on an unusual phone.
+func sizes() -> void:
+	await boot()
+	rich(7)
+	Save.tips = {"run": 1, "zoom": 1, "book": 1}
+	Save.toys = {"yarn": 2, "fish": 1, "hairball": 1, "laser": 1, "bait": 1, "cone": 1, "cuke": 1, "zap": 1}
+	Save.helpers = {"kitten": 7, "vacuum": 2}
+	Save.fat = 1.4
+	Save.wear.hat = "santa"
+	app.go("title")
+	await wait(1.3)
+	await shot("a_title")
+	app.open("card", {"level": 7})
+	await wait(0.6)
+	await shot("b_card")
+	app.go("wardrobe")
+	await wait(0.9)
+	await shot("c_wardrobe")
+	app.go("title")
+	Save.stars[8] = 1
+	await start(9)
+	var bot := _bot(6.0, 1.0)
+	await play(bot, 90.0, func() -> bool: return app.notes.busy())
+	await wait(0.6)
+	await shot("d_chase")
+	await play(bot, 90.0, func() -> bool: return app.top() == "snack")
+	await wait(0.6)
+	await shot("e_snack")
+	app.g.lives = 1
+	bot.rate = 9.0
+	await play(bot, 200.0)
+	await wait(4.5)
+	await shot("f_result")
+
+## Modifiers, toys and every kind of dinner.
+func extras() -> void:
+	await boot()
+	rich(24)
+	Save.tips = {"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1}
+	for id: String in D.DEX:
+		Save.met[id] = 1
+	var bot := _bot(5.5, 1.0)
+	for m: Array in [["dark", 21, "cone"], ["mirror", 6, "laser"], ["belly", 12, "hairball"], ["floaty", 2, "bait"]]:
+		Save.toy = m[2]
+		Save.toys[m[2]] = 5
+		await start(m[1], [m[0]])
+		await shot("60_%s_0" % m[0])
+		await play(bot, 3.0)
+		await shot("60_%s_1" % m[0])
+		var toys_used := [false]
+		var watch := func() -> bool:
+			if app.g.charge < 0.2:
+				toys_used[0] = true
+			return toys_used[0]
+		await play(bot, 14.0, watch)
+		await wait(0.25)
+		await shot("60_%s_2" % m[0])
+		app.quit_chase()
+		await wait(0.8)
+	for tier in 4:
+		var r := {"cleared": tier >= 2, "stars": maxi(0, tier), "tier": tier, "reward": tier * 40, "treats": tier * 31, "caught": tier * 2, "total": 7,
+			"escaped": 1, "fat": 0.2 + tier * 0.6, "tally": {}, "waves": 3, "streak": 2, "air": 0, "bonks": 0, "taps": 9, "fat_max": 1.0,
+			"level": 4 if tier == 3 else 5, "endless": false, "boss": tier == 3, "first": true, "best": false, "bonus": 0.4 if tier == 2 else 0.0, "opened": ["dark"] if tier == 2 else [], "feast": tier == 3}
+		if tier == 3:
+			r.loot = "pothelm"
+		Save.fat = r.fat
+		app.go("title")
+		app.open("result", r)
+		await wait(0.7)
+		await shot("70_result_%d_a" % tier)
+		await wait(1.9)
+		await shot("70_result_%d_b" % tier)
+
+## Close-ups at the size of a real phone.
+func phone() -> void:
+	await boot()
+	rich(9)
+	Save.tips = {"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1}
+	Save.met = {"squeak": 1, "dash": 1, "snap": 1, "chunk": 1, "boing": 1}
+	Save.totals.plays = 4.0
+	Save.wear = {"fur": "calico", "hat": "party", "face": "round", "neck": "bandana", "trail": "paws"}
+	Save.fat = 0.7
+	app.go("title")
+	await wait(1.6)
+	await shot("p_title")
+	await start(3)
+	var bot := _bot(6.0, 1.0)
+	await play(bot, 5.0)
+	await shot("p_chase")
+	await play(bot, 60.0, func() -> bool: return app.g.caught >= 3)
+	await wait(0.15)
+	await shot("p_catch")
+
+## Midnight feast through a change of world, and a closer look at the
+## bosses' own tricks.
+func tricks() -> void:
+	await boot()
+	rich(24)
+	Save.tips = {"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1}
+	for id: String in D.DEX:
+		Save.met[id] = 1
+	var bot := _bot(7.0, 1.0)
+	await start(-1)
+	for i in 8:
+		app.g.waves.append([])
+	app.g.wave_no = 8
+	app.g.stats.tap *= 1.4
+	await play(bot, 90.0, func() -> bool: return app.g.wave_no >= 10)
+	await wait(0.35)
+	await shot("80_feast_fade")
+	await play(bot, 2.0)
+	await shot("81_feast_garden")
+	app.quit_chase()
+	await wait(0.8)
+	Save.toy = "yarn"
+	for item: Array in [[4, "windup"], [4, "tired"], [9, "dive"], [9, "aim"], [9, "dizzy"], [14, "aimhigh"], [19, "shout"], [19, "windup"], [24, "rockets"], [24, "laser"], [24, "hover"], [24, "hot"]]:
+		for id: String in D.TRAINING:
+			Save.training[id] = mini(D.TRAINING[id].max, item[0] / 2)
+		await start(item[0])
+		app.g.stats.tap *= 2.5
+		await play(bot, 90.0, func() -> bool: return app.g.target() != null and app.g.target().boss)
+		if app.g == null:
+			continue
+		app.g.stats.tap /= 2.5
+		bot.rate = 4.8
+		var seen: Dictionary = {}
+		var want: String = item[1]
+		var hit := func() -> bool:
+			var m: RefCounted = app.g.target()
+			if m != null and m.boss:
+				seen[m.act] = 1
+				return String(m.act).begins_with(want)
+			return false
+		await play(bot, 26.0, hit)
+		await wait(0.18)
+		await shot("82_%02d_%s" % [item[0], want])
+		print(item, " acts seen: ", seen.keys())
+		bot.rate = 7.0
+		if app.g != null:
+			app.quit_chase()
+		await wait(0.9)
+
+## The title screen after a chase and after a long time away.
+func back_home() -> void:
+	await boot()
+	rich(3)
+	Save.training = {}
+	Save.treats = 90.0
+	Save.totals.plays = 2.0
+	Save.fat = 1.1
+	var r := {"cleared": false, "stars": 0, "tier": 1, "reward": 9, "treats": 12, "caught": 2, "total": 7, "escaped": 3, "fat": 0.9, "tally": {}, "waves": 3, "streak": 2, "air": 0,
+		"bonks": 0, "taps": 9, "fat_max": 1.0, "level": 3, "endless": false, "boss": false, "first": false, "best": false, "bonus": 0.0, "opened": [], "feast": false}
+	app.go("title")
+	app.open("result", r)
+	await wait(1.5)
+	app.go("title")
+	await wait(1.4)
+	await shot("90_title_after")
+	Save.helpers = {"kitten": 5}
+	app.away = {"got": 1200.0, "time": 50000.0}
+	app.go("title")
+	await wait(1.2)
+	await shot("91_title_away")
