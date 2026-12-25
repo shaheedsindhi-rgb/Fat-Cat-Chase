@@ -16,6 +16,10 @@ jobs:
   probe:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        gpu: [swiftshader_indirect, swangle_indirect, host]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -35,8 +39,10 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME" phone
           yes | "$tools/sdkmanager" --install "platform-tools" "emulator" "$PHONE" "build-tools;36.1.0" "platforms;android-36" > /dev/null
           echo no | "$tools/avdmanager" create avd --force --name phone --package "$PHONE" --device pixel_6
-          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.txt 2>&1 &
+          sudo apt-get update -qq > /dev/null; sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libgles2 > /dev/null
+          export LIBGL_ALWAYS_SOFTWARE=1
+          nohup xvfb-run -a -s "-screen 0 1200x2500x24" emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu ${{ matrix.gpu }} -memory 4096 -cores 4 > emulator.txt 2>&1 &
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - name: Get Godot
         run: |
@@ -66,4 +72,7 @@ jobs:
           mkdir -p build && godot --headless --path . --export-debug Android build/game.apk 2>&1 | tail -3
           ls -l build
       - name: Look
-        run: python3 look.py
+        run: |
+          pip install -q --break-system-packages pillow
+          grep -iE "gpu|render|vulkan|angle|swift" emulator.txt | head -20
+          python3 look.py

@@ -27,17 +27,13 @@ def run(name, apk, abi, pkg, wait, more=None):
             if any(k in l for k in ("godot", "GL", "gl", "PROBE", "EGL", "emugl", "eglCodec")):
                 seen[l[:260]] = seen.get(l[:260], 0) + 1
     print("---- log of", name)
-    for l, n in list(seen.items())[:70]: print("%4d x %s" % (n, l))
+    for l, n in [x for x in seen.items() if "E/" in x[0] or "PROBE" in x[0] or "OpenGL API" in x[0] or "app_time" in x[0]][:40]: print("%4d x %s" % (n, l))
 def play(name):
     sh("input tap 270 1001"); time.sleep(4)
     sh("for i in $(seq 25); do input tap 270 1068; done")
     pics.append((name, adb("exec-out", "screencap", "-p")))
 run("probe release arm64", "probe/release.apk", "arm64-v8a", "com.fatcat.probe", 9)
-run("probe release x86_64", "probe/release.apk", "x86_64", "com.fatcat.probe", 7)
-run("probe debug arm64", "probe/probe.apk", "arm64-v8a", "com.fatcat.probe", 9)
-run("game debug x86_64", "game/build/game.apk", "x86_64", "com.fatcat.chase", 12, play)
 run("game debug arm64", "game/build/game.apk", "arm64-v8a", "com.fatcat.chase", 14, play)
-subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--break-system-packages", "pillow"])
 from PIL import Image
 sheet = Image.new("RGB", (len(pics) * 336, 720), (255, 0, 255))
 for i, (n, d) in enumerate(pics):
