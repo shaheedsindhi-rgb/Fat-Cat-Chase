@@ -93,7 +93,6 @@ var trail: Array[Vector2] = []     ## recent jump heights, so kittens can copy t
 
 var _stage: Node2D
 var _back: Node2D
-var _checker: ColorRect
 var _world: Node2D
 var _night: ColorRect
 var _front: Node2D
@@ -108,11 +107,6 @@ func _ready() -> void:
 	add_child(_stage)
 	_back = _layer(_stage, _paint_back)
 	_back.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	_checker = ColorRect.new()
-	_checker.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_checker.material = ShaderMaterial.new()
-	_checker.material.shader = preload("res://game/checker.gdshader")
-	_stage.add_child(_checker)
 	_world = _layer(_stage, _paint_world)
 	_night = ColorRect.new()
 	_night.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -184,7 +178,6 @@ func stop() -> void:
 
 func _set_world(i: int) -> void:
 	_drop = Backdrop.new(D.WORLDS[i].id)
-	_checker.visible = _drop.id == "kitchen"
 
 func fit(size: Vector2) -> void:
 	w = size.x
@@ -686,13 +679,6 @@ func _place() -> void:
 		_stage.transform = Transform2D(Vector2(-k, 0.0), Vector2(0.0, k), Vector2(w * k, 0.0) + off)
 	else:
 		_stage.transform = Transform2D(Vector2(k, 0.0), Vector2(0.0, k), off)
-	if _checker.visible:
-		_checker.position = Vector2(-4.0, ground)
-		_checker.size = Vector2(w + 8.0, vh - ground + 8.0)
-		var mat: ShaderMaterial = _checker.material
-		mat.set_shader_parameter("size", _checker.size / zoom)
-		mat.set_shader_parameter("mid", (focus + 4.0) / zoom)
-		mat.set_shader_parameter("cam", fposmod(cam, 184.0))
 	_night.visible = g.stats.dark
 	if _night.visible:
 		var mat: ShaderMaterial = _night.material

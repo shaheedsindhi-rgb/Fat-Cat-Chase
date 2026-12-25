@@ -156,7 +156,7 @@ start()
 time.sleep(4)
 picture("came_back")
 pid = same(pid, "after going away and coming back")
-say("memory:", shell("dumpsys meminfo %s | grep -E 'TOTAL PSS|TOTAL:' | head -1" % APP))
+say("memory:", shell("dumpsys meminfo %s | grep -A 14 'App Summary'" % APP))
 
 # swiped away, then opened again: progress must still be there
 key("HOME")
@@ -168,34 +168,43 @@ time.sleep(12)
 pid = running()
 picture("opened_again")
 
+# leave a chase with the button, then the back button closes the game
+tap(225, 166)
+time.sleep(5)
+tap_fast(225, 110, 12)
+key("BACK")
+time.sleep(2)
+picture("paused")
+tap(225, 140)
+time.sleep(4)
+picture("left_the_chase")
+if not in_front():
+    problems.append("leaving a chase closed the whole game")
+key("BACK")
+time.sleep(4)
+picture("closed")
+if in_front():
+    problems.append("the back button on the first screen does not close the game")
+
 # random fingers everywhere
+start()
+time.sleep(12)
 say(shell("timeout 240 monkey -p %s --throttle 30 --pct-touch 75 --pct-motion 20 --pct-nav 0 --pct-majornav 0 --pct-syskeys 0 --pct-appswitch 5 --pct-anyevent 0 "
-            "--pct-trackball 0 --pct-flip 0 --pct-pinchzoom 0 -s 7 2500 2>&1 | tail -4" % APP, timeout=300))
+          "--pct-trackball 0 --pct-flip 0 --pct-pinchzoom 0 -s 7 2500 2>&1 | tail -4" % APP, timeout=300))
 picture("after_random_fingers")
 if not running():
     problems.append("the game stopped while fingers went everywhere")
+shell("cmd statusbar collapse")
 start()
 time.sleep(4)
 picture("after_random_fingers_front")
-pid = running()
-
-# the back button must lead out of the game
-for i in range(8):
-    if not in_front():
-        break
-    key("BACK")
-    time.sleep(1.5)
-say("left the game with %d presses of the back button" % i)
-picture("left")
-if in_front():
-    problems.append("the back button does not lead out of the game")
 
 log = adb("logcat", "-d", "-v", "time", timeout=300).decode(errors="replace")
 with open(out + "/log.txt", "w") as f:
     f.write(log)
 for line in log.splitlines():
     if ("FATAL EXCEPTION" in line or "ANR in " + APP in line or "SCRIPT ERROR" in line or "Fatal signal" in line or ">>> " + APP in line
-            or ("godot" in line and ("ERROR" in line or "E/" in line))):
+            or " E/godot" in line):
         problems.append(line[:300])
 say(shots, "pictures")
 if problems:

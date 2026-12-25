@@ -11,6 +11,9 @@ const SKY := {
 	"moon": [Color("120c33"), Color("241a5c"), Color("4a3390")],
 }
 
+const TILE := 92.0
+const RIM := 0.3
+
 class Layer:
 	var tex: Texture2D
 	var p := 0.0      ## how fast it slides: 0 stays put, 1 moves with the floor
@@ -24,6 +27,8 @@ var layers: Array[Layer] = []
 var floors: Array[Layer] = []
 var _extra: Dictionary = {}
 static var _stars := PackedVector3Array()
+static var _tile_index := PackedInt32Array()
+static var _tile_colors := PackedColorArray()
 
 
 func _init(world_id: String) -> void:
@@ -102,6 +107,8 @@ func _slide(p: Pen, tex: Texture2D, w: float, y: float, h: float, shift: float, 
 
 func _floor(p: Pen, w: float, depth: float, focus: float, cam: float, t: float) -> void:
 	match id:
+		"kitchen":
+			_tiles(p, w, depth, focus, cam)
 		"garden", "moon":
 			for l in floors:
 				_slide(p, l.tex, l.w, l.y, l.h, cam * l.p, w, focus)
@@ -131,6 +138,49 @@ func _floor(p: Pen, w: float, depth: float, focus: float, cam: float, t: float) 
 			p.img_at(Art.things, "duck", fposmod(420.0 - cam * 1.35, far) - 200.0, 172.0 + sin(t * 1.6) * 5.0, 1.0, sin(t * 1.3) * 0.08)
 			_slide(p, _extra.ledge, 1080.0, 0.0, 100.0, cam, w, focus)
 			p.fade_rect(0.0, 60.0, w, depth, Color(0.024, 0.063, 0.118, 0.0), Color(0.024, 0.063, 0.118, 0.6))
+
+## A tiled floor in perspective. Every dark tile is a shape with a soft rim, so
+## its edges are smooth on any phone.
+func _tiles(p: Pen, w: float, depth: float, focus: float, cam: float) -> void:
+	p.rect(-4.0, 0.0, w + 8.0, depth, Color("fff4dd"))
+	var points := PackedVector2Array()
+	var y0 := 0.0
+	var row := 0
+	while y0 < depth:
+		var y1 := (pow(1.42, row + 1) - 1.0) / 0.021
+		var s0 := 1.0 + y0 * 0.0034
+		var s1 := 1.0 + y1 * 0.0034
+		var i := floori((cam - focus / s0) / TILE) - 1
+		if posmod(i + row, 2) == 0:
+			i += 1
+		while focus + (i * TILE - cam) * s0 < w + 4.0:
+			var a := i * TILE - cam
+			var b := a + TILE
+			var top_l := Vector2(focus + a * s0, y0)
+			var top_r := Vector2(focus + b * s0, y0)
+			var low_r := Vector2(focus + b * s1, y1)
+			var low_l := Vector2(focus + a * s1, y1)
+			points.append_array([
+				top_l + Vector2(RIM, RIM), top_r + Vector2(-RIM, RIM), low_r - Vector2(RIM, RIM), low_l + Vector2(RIM, -RIM),
+				top_l - Vector2(RIM, RIM), top_r + Vector2(RIM, -RIM), low_r + Vector2(RIM, RIM), low_l + Vector2(-RIM, RIM)])
+			i += 2
+		y0 = y1
+		row += 1
+	var n := points.size() / 8
+	while _tile_index.size() < n * 30:
+		var o := _tile_colors.size()
+		for j in 4:
+			_tile_colors.append(Color("ff8468"))
+		for j in 4:
+			_tile_colors.append(Color("ff846800"))
+		_tile_index.append_array([o, o + 1, o + 2, o, o + 2, o + 3])
+		for j in 4:
+			var k := (j + 1) % 4
+			_tile_index.append_array([o + j, o + k, o + 4 + k, o + j, o + 4 + k, o + 4 + j])
+	p.ci.draw_set_transform_matrix(p.m)
+	RenderingServer.canvas_item_add_triangle_array(p.ci.get_canvas_item(), _tile_index.slice(0, n * 30), points, _tile_colors.slice(0, n * 8))
+	p.rect(-4.0, 0.0, w + 8.0, 4.0, Color("f2d9ae"))
+	p.fade_rect(-4.0, 0.0, w + 8.0, depth, Color(0.353, 0.078, 0.196, 0.0), Color(0.353, 0.078, 0.196, 0.34))
 
 func _alive(p: Pen, w: float, top: float, cam: float, t: float) -> void:
 	match id:
