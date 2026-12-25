@@ -9,6 +9,7 @@ var skill := 0.8
 var acc := 0.0
 var judged: Dictionary = {}
 var toy_wait := 0.0
+var again := 0.0              ## seconds until it presses JUMP once more, as people do
 var rng := RandomNumberGenerator.new()
 
 func sees(id: Variant) -> bool:
@@ -63,4 +64,10 @@ func decide(g: Chase, dt: float) -> Dictionary:
 			do.toy = true
 			toy_wait = 0.4
 	do.jump = need and not stay and c.ground
+	if do.jump:
+		again = rng.randf_range(0.08, 0.4) if rng.randf() < 0.5 else 0.0
+	elif again > 0.0:
+		again -= dt
+		if again <= 0.0:
+			do.jump = true
 	return do

@@ -9,6 +9,7 @@ const Kit = preload("res://game/kit.gd")
 
 signal run_tap(pos: Vector2)
 signal jump_tap
+signal slam_tap
 signal toy_tap
 signal pause_tap
 
@@ -94,15 +95,21 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		var drag: InputEventScreenDrag = event
 		var f: Dictionary = _fingers.get(drag.index, {})
-		# a quick flick upwards also jumps
-		if not f.is_empty() and f.pad == "run" and not f.jumped and t - f.at < 0.28 and f.pos.y - drag.position.y > 58.0 and show_jump:
-			f.jumped = true
-			_press_pad("jump", drag.position)
+		# a quick flick up also jumps, a quick flick down drops the cat fast
+		if not f.is_empty() and f.pad in ["run", "jump"] and not f.jumped and t - f.at < 0.28 and show_jump:
+			var up: float = f.pos.y - drag.position.y
+			if up > 58.0 and f.pad == "run":
+				f.jumped = true
+				_press_pad("jump", drag.position)
+			elif up < -58.0:
+				f.jumped = true
+				slam_tap.emit()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_SPACE, KEY_RIGHT, KEY_D, KEY_ENTER: _press_pad("run", _spot("run"))
 			KEY_UP, KEY_W: _press_pad("jump", Vector2.ZERO)
+			KEY_DOWN, KEY_S: slam_tap.emit()
 			KEY_F, KEY_E, KEY_X: _press_pad("toy", Vector2.ZERO)
 			KEY_P: pause_tap.emit()
 

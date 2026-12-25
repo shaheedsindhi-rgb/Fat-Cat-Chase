@@ -119,19 +119,26 @@ say("phone: Android %s, %d x %d, %s" % (shell("getprop ro.build.version.release"
 say("install:", adb("install", "-r", apk, timeout=400).decode(errors="replace").strip())
 adb("logcat", "-c")
 start()
-time.sleep(12)
+for i in range(6):
+    picture("intro")
+time.sleep(10)
 pid = running()
 say("started, process %s, in front: %s" % (pid, in_front()))
 if not pid or not in_front():
     problems.append("the game did not start")
 picture("title")
-time.sleep(10)
-picture("title_later")
 
 # stroke the cat, then the big button
 tap_fast(225, 390, 6)
 picture("stroked")
 tap(225, 166)
+# the first chase begins with the story: two pages, then the red button
+time.sleep(9)
+picture("story_1")
+tap(225, 500)
+time.sleep(6)
+picture("story_2")
+tap(225, 47)
 time.sleep(5)
 picture("chase_begins")
 for part in range(4):

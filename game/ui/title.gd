@@ -2,6 +2,7 @@ extends "res://game/ui/screen.gd"
 ## The title screen: the cat at home, one big Chase button, four doors.
 
 const Pen = preload("res://game/pen.gd")
+const Story = preload("res://game/story.gd")
 
 
 ## FAT CAT CHASE, one letter at a time.
@@ -181,6 +182,10 @@ func _note() -> String:
 		return "New mice are in the book. Read up on them before the next chase."
 	if Save.training.is_empty() and Save.treats >= 16.0:
 		return "You have treats to spend. Training makes the cat faster."
+	if Story.seen("start"):
+		for w in 5:
+			if Save.stars_of(w * 5 + 4) == 0:
+				return Story.GOALS[w]
 	return ""
 
 func _can_afford() -> int:

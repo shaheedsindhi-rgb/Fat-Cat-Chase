@@ -10,15 +10,20 @@ const ChaseView = preload("res://game/chase_view.gd")
 const Hud = preload("res://game/hud.gd")
 const Notes = preload("res://game/notes.gd")
 const Screen = preload("res://game/ui/screen.gd")
+const Story = preload("res://game/story.gd")
+const Intro = preload("res://game/intro.gd")
 const SCREENS := {
 	"title": preload("res://game/ui/title.gd"), "map": preload("res://game/ui/map.gd"), "card": preload("res://game/ui/card.gd"),
 	"shop": preload("res://game/ui/shop.gd"), "wardrobe": preload("res://game/ui/wardrobe.gd"), "book": preload("res://game/ui/book.gd"),
 	"settings": preload("res://game/ui/settings.gd"), "confirm": preload("res://game/ui/confirm.gd"), "pause": preload("res://game/ui/pause.gd"),
-	"snack": preload("res://game/ui/snack.gd"), "result": preload("res://game/ui/result.gd")}
+	"snack": preload("res://game/ui/snack.gd"), "result": preload("res://game/ui/result.gd"),
+	"story": preload("res://game/ui/story.gd")}
 const STEP := 1.0 / 60.0
 const HOLD_RATE := 5.2         ## taps a second while a finger rests on the screen
 const PET_LIMIT := 40
 const MEALS := [0.0, 0.05, 0.12, 0.25]
+
+static var with_intro := true  ## the tests go straight to the title
 
 var size := Vector2(450.0, 900.0)
 var home: HomeView
@@ -84,14 +89,26 @@ func _ready() -> void:
 
 	hud.run_tap.connect(_on_tap)
 	hud.jump_tap.connect(_on_jump)
+	hud.slam_tap.connect(_on_slam)
 	hud.toy_tap.connect(_on_toy)
 	hud.pause_tap.connect(pause)
 	home.gift_given.connect(_on_gift)
 	get_viewport().size_changed.connect(fit)
 	fit()
+	Save.commit()
+	if with_intro:
+		var hello := Intro.new()
+		add_child(hello)
+		move_child(hello, _wipe.get_index())
+		hello.done.connect(func() -> void: _change(func() -> void:
+			hello.queue_free()
+			_welcome(), hello.middle()))
+	else:
+		_welcome()
+
+func _welcome() -> void:
 	Sound.music("home")
 	open("title")
-	Save.commit()
 
 
 # ---------------- the screen ----------------
@@ -200,6 +217,10 @@ func _arrange() -> void:
 func top() -> String:
 	return String(stack[-1].get_meta("id")) if not stack.is_empty() else ""
 
+## Between two scenes.
+func busy() -> bool:
+	return _wiping
+
 func _block(time: float) -> void:
 	_guard_t = time
 	_guard.visible = true
@@ -237,6 +258,9 @@ func _change(what: Callable, middle: Vector2) -> void:
 
 ## level 0 to 24, or -1 for Midnight feast.
 func start_chase(level: int, mods: Array) -> void:
+	if not Story.seen("start"):
+		_change(open.bind("story", {"parts": ["start"], "then": start_chase.bind(level, mods.duplicate()), "last": "Chase!"}), Vector2(size.x * 0.5, home.floor_at * size.y - 90.0))
+		return
 	_change(_begin.bind(level, mods.duplicate()), Vector2(size.x * 0.5, home.floor_at * size.y - 90.0) if g == null else Vector2(size.x * 0.3, view.ground - 40.0))
 
 func _begin(level: int, mods: Array) -> void:
@@ -322,6 +346,10 @@ func _on_tap(pos: Vector2) -> void:
 func _on_jump() -> void:
 	if g != null and not paused:
 		g.jump()
+
+func _on_slam() -> void:
+	if g != null and not paused:
+		g.slam()
 
 func _on_toy() -> void:
 	if g != null and not paused and not g.use_toy():
@@ -476,8 +504,15 @@ func _finish() -> void:
 		home.fat_goal = r.fat
 		_end()
 		open("title")
-		open("result", r)
-		_block(0.6), Vector2(size.x * 0.3, view.ground - 40.0))
+		var part := "boss%d" % D.level(level_i).w
+		if r.boss and r.cleared and not Story.seen(part):
+			open("story", {"parts": [part], "last": "Go on", "then": func() -> void: _change(func() -> void:
+				_drop_top()
+				open("result", r)
+				_block(0.6), size * 0.5)})
+		else:
+			open("result", r)
+			_block(0.6), Vector2(size.x * 0.3, view.ground - 40.0))
 
 func _on_gift() -> void:
 	home.fat_goal = -1.0

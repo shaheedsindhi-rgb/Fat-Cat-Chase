@@ -3,6 +3,7 @@ extends Node
 
 const D = preload("res://game/data.gd")
 const Kit = preload("res://game/kit.gd")
+const Story = preload("res://game/story.gd")
 
 var app: Node
 var out := "user://shots"
@@ -10,7 +11,8 @@ var fails := 0
 var _finger := 0
 
 
-func boot(fresh := true) -> void:
+## Starts the game. Without `story` the comic pages count as read.
+func boot(fresh := true, intro := false, story := false) -> void:
 	# a file of its own, so two tests can run side by side
 	Save.path = "user://test_%d.save" % OS.get_process_id()
 	Save.copy = "user://test_%d.backup" % OS.get_process_id()
@@ -20,8 +22,36 @@ func boot(fresh := true) -> void:
 				DirAccess.remove_absolute(p)
 		Save.reset()
 	app = load("res://game/main.tscn").instantiate()
+	app.get_script().with_intro = intro
 	get_tree().root.add_child(app)
+	if not story:
+		for id: String in Story.PARTS:
+			Story.mark(id)
 	await wait(0.4)
+
+## Lessons and story count as seen, so a test can get to the point.
+func know(tips: Dictionary) -> void:
+	Save.tips = tips
+	for id: String in Story.PARTS:
+		Story.mark(id)
+
+## Reads the comic like a person would, or skips it.
+func read_story(skip := false) -> int:
+	var taps := 0
+	while app.top() == "story" and taps < 80:
+		taps += 1
+		var s: Node = app.stack[-1]
+		if skip:
+			await press("Skip")
+		elif s._go.visible and not s._go.disabled:
+			await press(s.data.last)
+		else:
+			await tap(Vector2(app.size.x * 0.5, app.size.y * 0.5))
+			await wait(0.4)
+		if app.busy():
+			await wait(0.8)
+	check(app.top() != "story", "the story never ends")
+	return taps
 
 func wait(time: float) -> void:
 	await get_tree().create_timer(time).timeout

@@ -1,6 +1,8 @@
 extends "res://game/ui/screen.gd"
 ## Five worlds, five levels each. The last one of every world is a boss.
 
+const Story = preload("res://game/story.gd")
+
 
 ## The dashed path between the levels.
 class Path extends Control:
@@ -27,6 +29,8 @@ func build() -> void:
 	var list := Kit.vbox(12)
 	_scroll = Kit.scroll(list)
 	col.add_child(_scroll)
+	if Story.seen("start"):
+		list.add_child(_story())
 	if Save.feast_open():
 		list.add_child(_feast())
 	for w in D.WORLDS.size():
@@ -48,6 +52,27 @@ func _jump_to(i: int) -> void:
 	@warning_ignore("integer_division")
 	var band := _bands[i / 5]
 	_scroll.scroll_vertical = int(band.position.y - 4.0) if i >= 5 else 0
+
+## The comic so far, to read again.
+func _story() -> Control:
+	var got := 0
+	for w in 5:
+		if Save.stars_of(w * 5 + 4) > 0:
+			got += 1
+	var b := Kit.Chunky.new()
+	b.color = Kit.SEA_DARK
+	b.pad(14, 9)
+	var h := Kit.hbox(12)
+	h.add_child(Kit.icon("piece", 52.0, "home/bits"))
+	var v := Kit.vbox(-2)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(Kit.label("The story so far", 20, Kit.BUTTER, 2))
+	v.add_child(Kit.label("%d of 5 pieces of the Golden Cheese" % got, 16, Color.WHITE, 1, HORIZONTAL_ALIGNMENT_LEFT, true))
+	h.add_child(v)
+	b.body.add_child(h)
+	b.pressed.connect(func() -> void: app.open("story", {"parts": Story.so_far(got), "then": app.close, "last": "Back to the map"}))
+	return b
 
 func _feast() -> Control:
 	var b := Kit.Chunky.new()
@@ -154,6 +179,11 @@ func _node(i: int) -> Control:
 		if not open:
 			ic.modulate = Color(0.3, 0.27, 0.38)
 		b.body.add_child(ic)
+		if stars == 0:
+			# this one still has a piece of the cheese
+			var bit := Kit.icon("piece", 34.0, "home/bits")
+			b.add_child(bit)
+			bit.position = Vector2(wide - 26.0, wide - 26.0)
 	elif open:
 		b.body.add_child(Kit.label(str(lv.n + 1), 25, Color.WHITE if stars == 0 else Kit.INK, 2, HORIZONTAL_ALIGNMENT_CENTER))
 	else:

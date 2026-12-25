@@ -23,6 +23,7 @@ func build() -> void:
 			h.add_child(Kit.label(e[1], 16, Kit.INK, 1))
 			flow.add_child(h)
 		body.add_child(flow)
+	body.add_child(Kit.label("JUMP or flick up to jump. Flick down to land fast.", 16, Kit.SOFT, 0, HORIZONTAL_ALIGNMENT_LEFT, true))
 	var set_ := Kit.button("Settings", "plain", 18)
 	set_.pressed.connect(func() -> void: app.open("settings", {"in_chase": true}))
 	body.add_child(set_)

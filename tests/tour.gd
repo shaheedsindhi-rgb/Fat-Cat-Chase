@@ -128,7 +128,7 @@ func _bot(rate := 6.0, skill := 1.0) -> RefCounted:
 func worlds() -> void:
 	await boot()
 	rich(24)
-	Save.tips = {"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1}
+	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1})
 	for id: String in D.DEX:
 		Save.met[id] = 1
 	Save.helpers = {"kitten": 5, "vacuum": 1}
@@ -151,7 +151,7 @@ func worlds() -> void:
 func bosses() -> void:
 	await boot()
 	rich(24)
-	Save.tips = {"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1}
+	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1})
 	for id: String in D.DEX:
 		Save.met[id] = 1
 	for w in 5:
@@ -173,7 +173,7 @@ func bosses() -> void:
 func speed() -> void:
 	await boot()
 	rich(24)
-	Save.tips = {"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1}
+	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1})
 	Save.helpers = {"kitten": 9, "vacuum": 3}
 	Save.wear.trail = "stars"
 	Save.wear.neck = "cape"
@@ -199,7 +199,7 @@ func speed() -> void:
 func sizes() -> void:
 	await boot()
 	rich(7)
-	Save.tips = {"run": 1, "zoom": 1, "book": 1}
+	know({"run": 1, "zoom": 1, "book": 1})
 	Save.toys = {"yarn": 2, "fish": 1, "hairball": 1, "laser": 1, "bait": 1, "cone": 1, "cuke": 1, "zap": 1}
 	Save.helpers = {"kitten": 7, "vacuum": 2}
 	Save.fat = 1.4
@@ -233,7 +233,7 @@ func sizes() -> void:
 func extras() -> void:
 	await boot()
 	rich(24)
-	Save.tips = {"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1}
+	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1})
 	for id: String in D.DEX:
 		Save.met[id] = 1
 	var bot := _bot(5.5, 1.0)
@@ -272,7 +272,7 @@ func extras() -> void:
 func phone() -> void:
 	await boot()
 	rich(9)
-	Save.tips = {"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1}
+	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1})
 	Save.met = {"squeak": 1, "dash": 1, "snap": 1, "chunk": 1, "boing": 1}
 	Save.totals.plays = 4.0
 	Save.wear = {"fur": "calico", "hat": "party", "face": "round", "neck": "bandana", "trail": "paws"}
@@ -293,7 +293,7 @@ func phone() -> void:
 func tricks() -> void:
 	await boot()
 	rich(24)
-	Save.tips = {"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1}
+	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1})
 	for id: String in D.DEX:
 		Save.met[id] = 1
 	var bot := _bot(7.0, 1.0)
@@ -358,3 +358,55 @@ func back_home() -> void:
 	app.go("title")
 	await wait(1.2)
 	await shot("91_title_away")
+
+## Every page of the story, with and without a dressed-up cat.
+func story() -> void:
+	await boot()
+	Save.tips = {"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1}
+	Save.fat = 0.05
+	app.go("title")
+	await wait(0.6)
+	await shot("st_00_title_new")
+	var n := 1
+	for id: String in ["start", "boss0", "boss1", "boss2", "boss3", "boss4"]:
+		Save.fat = {"start": 0.05, "boss0": 0.35, "boss1": 0.6, "boss2": 0.9, "boss3": 1.2, "boss4": 1.6}[id]
+		app.open("story", {"parts": [id], "then": app.close, "last": "Chase!"})
+		var s: Node = app.stack[-1]
+		while true:
+			while s._up < s._pages[s._page].size():
+				await wait(0.9)
+				s._on()
+			await wait(1.7)
+			await shot("st_%02d_%s_%d" % [n, id, s._page])
+			n += 1
+			if s._page == s._pages.size() - 1:
+				break
+			s._on()
+			await wait(0.1)
+		s._finish()
+		await wait(0.4)
+	for i in 5:
+		Save.stars[i * 5 + 4] = 3 if i < 2 else 0
+		if i >= 2:
+			Save.stars.erase(i * 5 + 4)
+	Save.tips.erase("st_boss4")
+	app.go("title")
+	await wait(1.4)
+	await shot("st_90_title_two")
+	app.open("map")
+	await wait(0.6)
+	await shot("st_91_map")
+
+## The studio's intro, a picture every 0.1 seconds.
+func intro() -> void:
+	await boot(true, true)
+	var hello: Node = null
+	for c in app.get_children():
+		if c.has_signal("done") and c.has_method("finish"):
+			hello = c
+	hello.t = 0.0
+	hello.set_process(false)
+	for i in 36:
+		hello.t = i * 0.1
+		hello.queue_redraw()
+		await shot("in_%02d" % i)

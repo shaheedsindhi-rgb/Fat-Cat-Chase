@@ -6,6 +6,7 @@ extends RefCounted
 
 const D = preload("res://game/data.gd")
 const GRAVITY := 2100.0
+const HANG := 190.0           ## slower than this, up or down, counts as the top of a jump
 const FEAST_BOSSES := ["cheddar", "baroness", "shadow", "king", "mecha"]
 
 
@@ -286,13 +287,29 @@ func jump() -> bool:
 	if cat.jumps < stats.jumps:
 		cat.slam = false
 		return _take_off(0.86)
-	if not cat.slam and cat.vh < 380.0:
-		cat.slam = true
-		cat.vh = minf(cat.vh, -640.0)
-		say("slam")
-		return true
-	cat.buffer = 0.14
+	# pressed again in the air: that only counts just before landing. People
+	# press the button more than once, and that must never cut a jump short.
+	cat.buffer = 0.16
 	return false
+
+## Drops the cat like a stone, for landing on something. Only on purpose.
+func slam() -> bool:
+	if cat.ground or cat.slam or (phase != "run" and phase != "won"):
+		return false
+	cat.slam = true
+	cat.buffer = 0.0
+	cat.vh = minf(cat.vh, -640.0)
+	say("slam")
+	return true
+
+## A jump hangs for a moment at the top and comes down softer than it went
+## up. Where gravity is low already, it is left as it is.
+func _pull() -> float:
+	var pull := gravity()
+	if cat.slam or cat.vh > HANG:
+		return pull
+	var soft := smoothstep(0.34, 1.0, pull / GRAVITY)
+	return pull * lerpf(1.0, 0.5 if cat.vh > -HANG else 0.66, soft)
 
 func _take_off(power: float) -> bool:
 	cat.vh = stats.jump * 1.055 * pow(gravity() / GRAVITY, 0.35) * (1.0 - 0.07 * minf(1.0, cat.fat)) * power
@@ -586,7 +603,7 @@ func _step_cat() -> void:
 	c.ve = _damp(c.ve, ve, 14.0)
 	c.x += c.ve * dt
 	if not c.ground:
-		c.vh -= gravity() * dt
+		c.vh -= _pull() * dt
 		c.h += c.vh * dt
 		if c.h <= 0.0:
 			c.h = 0.0

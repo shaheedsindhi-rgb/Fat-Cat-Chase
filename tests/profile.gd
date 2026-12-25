@@ -8,7 +8,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await boot()
 	rich(24)
-	Save.tips = {"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1}
+	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1})
 	Save.helpers = {"kitten": 9, "vacuum": 3}
 	Save.wear.trail = "stars"
 	Save.wear.neck = "cape"

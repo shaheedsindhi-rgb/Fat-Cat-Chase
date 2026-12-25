@@ -842,7 +842,8 @@ func _paint_cat(p: Pen) -> void:
 	elif gap < 300.0:
 		o.mood = "focus"
 	var s := 1.0 - minf(0.5, c.h / 420.0)
-	p.oval(x + 6.0, 3.0, (42.0 + 16.0 * minf(1.4, fat)) * s, 7.0 * s, Color(SHADE, 0.3))
+	# darker in the air, so you can see where it will land
+	p.oval(x + 6.0, 3.0, (42.0 + 16.0 * minf(1.4, fat)) * s, (7.0 + 1.5 * air) * s, Color(SHADE, 0.3 + 0.22 * air))
 	if g.zooming() or c.boost > 0.0:
 		var ghost := CatArt.Look.new()
 		for k: String in ["fur", "fat", "t", "run", "air", "rise", "tilt", "sx", "sy", "mood"]:

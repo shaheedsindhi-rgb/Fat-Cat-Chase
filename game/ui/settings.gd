@@ -59,4 +59,4 @@ func _fill() -> void:
 		h.add_child(b)
 		_body.add_child(h)
 	_body.add_child(Kit.Dots.new())
-	_body.add_child(Kit.label("Fat Cat Chase %s, test build. Made with Godot. Lettering: DM Sans, Open Font License." % ProjectSettings.get_setting("application/config/version"), 15, Kit.SOFT, 0, HORIZONTAL_ALIGNMENT_LEFT, true))
+	_body.add_child(Kit.label("Fat Cat Chase %s, test build. © 2026 Shadrack Games. Made with Godot. Lettering: DM Sans, Open Font License." % ProjectSettings.get_setting("application/config/version"), 15, Kit.SOFT, 0, HORIZONTAL_ALIGNMENT_LEFT, true))

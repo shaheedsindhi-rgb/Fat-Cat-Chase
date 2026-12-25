@@ -5,7 +5,7 @@ const EFFECTS := ["bait", "beam", "bite", "bonk", "boss", "bosscatch", "break", 
 	"catch4", "catch5", "catch6", "catch7", "catch8", "catnip", "charged", "click", "cone", "count", "cuke", "dive",
 	"drop", "escape", "fade", "fish", "go", "goo", "groundhit", "grump", "hairball", "hop", "hover", "hurt", "jump",
 	"jump2", "land", "laser", "lost", "meow", "milk", "nope", "notoy", "pop", "puff", "purr", "rise", "rocket", "roll",
-	"slam", "slip", "smash", "snack", "snaptrap", "spawn", "splat", "sprint", "star1", "star2", "star3", "stomp",
+	"shadrack", "slam", "slip", "smash", "snack", "snaptrap", "spawn", "splat", "sprint", "star1", "star2", "star3", "stomp",
 	"summon", "tangle", "tap", "throw", "thud", "treat", "trip", "vanish", "wear", "won", "yarn", "zap", "zoomies"]
 
 var _todo: Array = EFFECTS.duplicate()

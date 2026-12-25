@@ -59,7 +59,8 @@ func _shopping() -> void:
 				break
 
 func campaign() -> void:
-	await boot()
+	await boot(true, false, true)
+	var parts := 0
 	var args := OS.get_cmdline_user_args()
 	var bot := _bot(float(args[2]) if args.size() > 2 else 4.6, float(args[3]) if args.size() > 3 else 0.75)
 	var chases := 0
@@ -72,6 +73,11 @@ func campaign() -> void:
 			var b := find("Next chase")
 			await press("Next chase" if b != null else "Try again")
 		await wait(0.8)
+		if app.top() == "story":
+			parts += 1
+			check(chases == 0, "the story came back before chase %d" % (chases + 1))
+			await read_story()
+			await wait(0.8)
 		check(app.g != null, "chase didn't start")
 		if app.g == null:
 			return
@@ -90,6 +96,11 @@ func campaign() -> void:
 				check(not app.paused and app.stack.is_empty(), "didn't resume")
 		await play(bot, 400.0)
 		await wait(2.2)
+		if app.top() == "story":
+			parts += 1
+			check(D.level(i).boss, "a story page after %s" % D.level(i).id)
+			await read_story(i == 9)
+			await wait(1.6)
 		check(app.top() == "result", "no result screen, but " + app.top())
 		check(app.g == null, "chase still running behind the result")
 		_check_file("after %d" % i)
@@ -107,6 +118,7 @@ func campaign() -> void:
 			check(app.top() == "title", "back from shop went to " + app.top())
 			_check_file("after shopping")
 	check(Save.all_done(), "never finished the game")
+	check(parts == 6, "%d of 6 parts of the story were told" % parts)
 	print("beat the game in %d chases, %d stars" % [chases, Save.total_stars()])
 	app.go("title")
 	await wait(0.4)
@@ -119,10 +131,54 @@ func campaign() -> void:
 	print("feast: %d caught in %d waves" % [Save.feast_best, app.stack[-1].data.waves])
 	_check_file("after feast")
 
+## However often you hit JUMP, a jump is a whole jump. Only a flick down
+## cuts it short.
+func jumping() -> void:
+	await boot()
+	rich(3)
+	await start(1)
+	while app.g.phase != "run":
+		await get_tree().process_frame
+	var spot: Vector2 = app.hud._spot("jump")
+	for how: Array in [[1, 0.0], [2, 0.07], [2, 0.2], [3, 0.13], [6, 0.11], [9, 0.07]]:
+		var air := await _one_jump(spot, how[0], how[1])
+		check(air > 0.82 and air < 1.1, "JUMP pressed %d times: %.2f s in the air" % [how[0], air])
+		print("JUMP x%d every %.2f s: %.2f s in the air" % [how[0], how[1], air])
+	var low := await _one_jump(spot, 1, 0.0, true)
+	check(low < 0.62, "a flick down doesn't bring the cat down: %.2f s" % low)
+	print("with a flick down: %.2f s" % low)
+
+func _one_jump(spot: Vector2, presses: int, gap: float, flick := false) -> float:
+	while not app.g.cat.ground:
+		await get_tree().process_frame
+	await wait(0.3)
+	app.g.props.clear()
+	app.g.hazards.clear()
+	app.g.gen_x = 1.0e9
+	app.g.cat.fat = 0.0
+	app.g.lives = 3
+	touch(spot, true, 1)
+	touch(spot, false, 1)
+	var air := 0.0
+	var n := 1
+	while air < 3.0:
+		await get_tree().process_frame
+		air += get_process_delta_time()
+		if n < presses and air >= gap * n:
+			n += 1
+			touch(spot, true, 1)
+			touch(spot, false, 1)
+		if flick and air > 0.25:
+			flick = false
+			await _drag(Vector2(app.size.x * 0.5, app.size.y * 0.7), Vector2(app.size.x * 0.5, app.size.y * 0.85), 4)
+		if app.g.cat.ground and air > 0.05:
+			break
+	return air
+
 ## Wild pressing everywhere: buttons, empty space, several fingers, the
 ## back button, calls coming in, the window changing shape.
 func monkey() -> void:
-	await boot()
+	await boot(true, false, rng.randf() < 0.5)
 	rich(rng.randi_range(0, 24))
 	Save.treats = rng.randf_range(0.0, 30000.0)
 	app.go("title")
@@ -352,7 +408,7 @@ func fingers() -> void:
 	await wait(0.3)
 	check(app.top() == "title", "sliding off Shop still opened " + app.top())
 	# flick up to jump
-	Save.tips = {"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1}
+	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1})
 	await start(6)
 	while app.g.phase == "ready":
 		await get_tree().process_frame

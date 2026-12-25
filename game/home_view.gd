@@ -4,6 +4,7 @@ extends Node2D
 const Pen = preload("res://game/pen.gd")
 const D = preload("res://game/data.gd")
 const CatArt = preload("res://game/cat_art.gd")
+const Story = preload("res://game/story.gd")
 const SHADE := Color(0.2, 0.08, 0.12, 0.3)
 
 ## How far down the screen the floor line is: on the title screen, above a
@@ -156,6 +157,8 @@ func _draw() -> void:
 	draw_texture_rect(_sky(), Rect2(53.0 - 40.0, -404.0 - 40.0, 200.0, 270.0), false)
 	for i in 5:
 		p.img_at(_bits, "frame_%d_%d" % [i, 1 if Save.stars_of(i * 5 + 4) > 0 else 0], -177.0 + (i % 3) * 66.0 + (33.0 if i > 2 else 0.0), -386.0 + (78.0 if i > 2 else 0.0))
+	if mode != "result":
+		_cheese(p)
 	if mode == "home":
 		_helpers(p)
 	var visiting := owner_tier >= 0
@@ -174,6 +177,28 @@ func _draw() -> void:
 		else:
 			p.word(h.text, off + h.x, h.y, 19.0, Color("ffd84d"))
 	p.alpha = 1.0
+
+## The Golden Cheese on its table: whole until the story starts, then as
+## much of it as you have won back. And once it's complete, well.
+func _cheese(p: Pen) -> void:
+	var n := 0
+	for i in 5:
+		if Save.stars_of(i * 5 + 4) > 0:
+			n += 1
+	if not Story.seen("start"):
+		n = 5
+	elif Story.seen("boss4"):
+		n = 0
+	p.push()
+	p.move(minf(190.0, w * 0.5 - 43.0), 9.0)
+	p.size(0.8, 0.8)
+	p.img(_bits, "table")
+	if n > 0:
+		p.img_at(_bits, "gold_%d" % n, 0.0, -69.0)
+		p.img(_bits, "dome")
+	else:
+		p.img(_bits, "crumbs")
+	p.pop()
 
 func _helpers(p: Pen) -> void:
 	var half := w * 0.5
