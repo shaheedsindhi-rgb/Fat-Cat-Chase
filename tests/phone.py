@@ -108,7 +108,7 @@ def why(when):
 heard = 0
 
 
-def wait_for(name, limit=90):
+def wait_for(name, limit=90, meanwhile=None):
     """Waits until the game says that this screen is open (see _tell() in main.gd)."""
     global heard
     end = time.time() + limit
@@ -119,6 +119,8 @@ def wait_for(name, limit=90):
             heard += said.index(name) + 1
             say("screen", name)
             return True
+        if meanwhile:
+            meanwhile()
         time.sleep(0.4)
     problems.append("the screen '%s' did not open within %d seconds" % (name, limit))
     say(problems[-1], "- opened since:", said, "- process:", running(), "- in front:", in_front())
@@ -157,10 +159,7 @@ say("the phone is done with installing")
 adb("logcat", "-G", "16M")
 adb("logcat", "-c")
 start()
-for i in range(8):
-    picture("intro")
-    time.sleep(0.4)
-if not wait_for("title"):
+if not wait_for("title", meanwhile=lambda: picture("intro")):
     why("the first start")
     start()
     wait_for("title")
@@ -173,15 +172,18 @@ picture("title")
 tap_fast(225, 390, 6)
 picture("stroked")
 tap(225, 166)
-# the first chase begins with the story: two pages, then the red button
+# the first chase begins with the story: tap through it to the red button
 wait_for("story")
-time.sleep(5)
-picture("story_1")
-tap(225, 500)
-time.sleep(5)
-picture("story_2")
-tap(225, 47)
-wait_for("chase")
+
+
+def turn_the_page():
+    tap(225, 500)
+    time.sleep(1.5)
+    picture("story")
+    tap(225, 47)
+
+
+wait_for("chase", meanwhile=turn_the_page)
 picture("chase_begins")
 for part in range(4):
     tap_fast(225, 110, 30)

@@ -64,7 +64,9 @@ func picture(name_: String) -> Texture2D:
 ## Lets go of big sheets that the next chase won't need.
 func keep_only(names: Array) -> void:
 	for key: String in _sheets.keys():
-		if (key.begins_with("mice/") or (key.begins_with("cat/") and key not in ["cat/wear", "cat/kittens"])) and key not in names:
+		if key in names or key in ["cat/wear", "cat/kittens"]:
+			continue
+		if key.get_slice("/", 0) in ["mice", "cat", "story", "intro"]:
 			_sheets.erase(key)
 
 ## A picture from a sheet as a texture for menus, padded back to its square.

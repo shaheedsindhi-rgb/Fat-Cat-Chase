@@ -408,7 +408,7 @@ func bits() -> void:
 		Save.fat = 0.05 + i * 0.07
 		app.open("story", {"parts": [id], "then": app.close, "last": "Chase!", "small": "%s  %s" % [D.level(i).id, D.level(i).name]})
 		var s: Node = app.stack[-1]
-		await wait(1.62)
+		await wait(float(OS.get_environment("BIT")) if OS.get_environment("BIT") != "" else 1.62)
 		await shot("bit_%02d" % i)
 		s._finish()
 		await wait(0.3)
