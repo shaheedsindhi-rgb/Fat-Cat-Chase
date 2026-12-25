@@ -10,6 +10,32 @@ import sys
 import time
 
 APP = "com.fatcat.chase"
+
+
+def show(folder):
+    """Writes all pictures into the log as text, for whoever can only read the log."""
+    import base64
+    import glob
+    import io
+    from PIL import Image
+    files = sorted(glob.glob(folder + "/*.png"))
+    for part in range(0, len(files), 8):
+        sheet = Image.new("RGB", (8 * 276, 600), (255, 0, 255))
+        for i, name in enumerate(files[part:part + 8]):
+            try:
+                sheet.paste(Image.open(name).convert("RGB").resize((270, 600), Image.LANCZOS), (i * 276, 0))
+            except Exception as why:
+                print(name, why)
+        data = io.BytesIO()
+        sheet.save(data, "JPEG", quality=72)
+        text = base64.b64encode(data.getvalue()).decode()
+        for i in range(0, len(text), 2000):
+            print("#%d# %s" % (part // 8, text[i:i + 2000]))
+
+
+if sys.argv[1] == "--show":
+    show(sys.argv[2])
+    sys.exit()
 apk, out = sys.argv[1], sys.argv[2]
 os.makedirs(out, exist_ok=True)
 problems = []

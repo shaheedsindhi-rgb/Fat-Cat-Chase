@@ -93,7 +93,7 @@ jobs:
     name: Try it on a pretend phone
     needs: apk
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 25
     permissions:
       contents: read
     env:
@@ -106,11 +106,19 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH" ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME" phone
           yes | "$tools/sdkmanager" --install "platform-tools" "emulator" "$PHONE" > /dev/null
-          echo no | "$tools/avdmanager" create avd --name phone --package "$PHONE" --device pixel_6
-          mkdir -p phone
-          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -memory 4096 > phone/emulator.txt 2>&1 &
+          echo no | "$tools/avdmanager" create avd --force --name phone --package "$PHONE" --device pixel_6
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -memory 4096 -cores 4 > phone/emulator.txt 2>&1 &
+          for i in $(seq 100); do
+            sleep 3
+            [ "$(timeout 20 adb shell getprop sys.boot_completed 2> /dev/null)" = 1 ] && break
+            kill -0 $! || break
+          done
+          tail -40 phone/emulator.txt
+          timeout 20 adb shell getprop sys.boot_completed | grep -q 1
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
 
       - name: Install the game and play it
@@ -119,6 +127,12 @@ jobs:
         run: |
           gh release download test-build --pattern Fat_Cat_Chase.apk
           python3 tests/phone.py Fat_Cat_Chase.apk phone
+
+      - name: Show small pictures in the log
+        if: always()
+        run: |
+          pip install --quiet --break-system-packages pillow
+          python3 tests/phone.py --show phone
 
       - name: Keep the pictures
         if: always()
