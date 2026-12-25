@@ -105,6 +105,26 @@ def why(when):
     print("----", flush=True)
 
 
+heard = 0
+
+
+def wait_for(name, limit=90):
+    """Waits until the game says that this screen is open (see _tell() in main.gd)."""
+    global heard
+    end = time.time() + limit
+    while time.time() < end:
+        said = adb("logcat", "-d", "-v", "raw", "-s", "godot").decode(errors="replace").splitlines()
+        said = [line.split("screen: ", 1)[1].strip() for line in said if line.startswith("screen: ")][heard:]
+        if name in said:
+            heard += said.index(name) + 1
+            say("screen", name)
+            return True
+        time.sleep(0.4)
+    problems.append("the screen '%s' did not open within %d seconds" % (name, limit))
+    say(problems[-1], "- opened since:", said, "- process:", running(), "- in front:", in_front())
+    return False
+
+
 def same(pid, when):
     now = running()
     if now != pid:
@@ -129,34 +149,39 @@ scale = wide / 450
 say("phone: Android %s, %d x %d, %s" % (shell("getprop ro.build.version.release"), wide, high, shell("getprop ro.product.cpu.abilist")))
 
 say("install:", adb("install", "-r", apk, timeout=400).decode(errors="replace").strip())
+# Android reloads whatever is open while it still tells the phone about a new
+# app, and a phone that was only just switched on needs a while for that
+shell("timeout 150 am wait-for-broadcast-idle", timeout=200)
+time.sleep(5)
+say("the phone is done with installing")
+adb("logcat", "-G", "16M")
 adb("logcat", "-c")
 start()
-for i in range(6):
+for i in range(8):
     picture("intro")
-time.sleep(10)
-pid = running()
-say("started, process %s, in front: %s" % (pid, in_front()))
-picture("title")
-if not pid or not in_front():
-    problems.append("the game did not start")
+    time.sleep(0.4)
+if not wait_for("title"):
     why("the first start")
     start()
-    time.sleep(12)
-    pid = running()
-    picture("second_start")
+    wait_for("title")
+pid = running()
+say("started, process %s, in front: %s" % (pid, in_front()))
+time.sleep(1)
+picture("title")
 
 # stroke the cat, then the big button
 tap_fast(225, 390, 6)
 picture("stroked")
 tap(225, 166)
 # the first chase begins with the story: two pages, then the red button
-time.sleep(9)
+wait_for("story")
+time.sleep(5)
 picture("story_1")
 tap(225, 500)
-time.sleep(6)
+time.sleep(5)
 picture("story_2")
 tap(225, 47)
-time.sleep(5)
+wait_for("chase")
 picture("chase_begins")
 for part in range(4):
     tap_fast(225, 110, 30)
@@ -165,12 +190,23 @@ pid = same(pid, "during a chase")
 
 # the back button pauses, and carries on
 key("BACK")
-time.sleep(2)
+wait_for("pause")
+time.sleep(1)
 picture("back_button")
 key("BACK")
-time.sleep(1)
+wait_for("chase")
 tap_fast(225, 110, 10)
 picture("carried_on")
+
+# the phone turns dark in the evening, or someone picks bigger letters
+shell("cmd uimode night yes")
+time.sleep(3)
+shell("settings put system font_scale 1.3")
+time.sleep(3)
+picture("dark_and_big")
+pid = same(pid, "after turning the phone dark, with big letters")
+shell("cmd uimode night no; settings put system font_scale 1.0")
+time.sleep(2)
 
 # leave for the home screen and come back
 key("HOME")
@@ -180,27 +216,30 @@ start()
 time.sleep(4)
 picture("came_back")
 pid = same(pid, "after going away and coming back")
-say("memory:", shell("dumpsys meminfo %s | grep -A 14 'App Summary'" % APP))
+say("memory:", shell("dumpsys meminfo %s | grep -E 'TOTAL PSS'" % APP))
 
-# swiped away, then opened again: progress must still be there
+# swiped away, then opened again: progress must still be there, so no story now
 key("HOME")
 time.sleep(3)
 shell("am force-stop " + APP)
 time.sleep(1)
 start()
-time.sleep(12)
+wait_for("title")
+time.sleep(1)
 pid = running()
 picture("opened_again")
+tap(225, 166)
+wait_for("chase", 20)
+tap_fast(225, 110, 12)
 
 # leave a chase with the button, then the back button closes the game
-tap(225, 166)
-time.sleep(5)
-tap_fast(225, 110, 12)
 key("BACK")
-time.sleep(2)
+wait_for("pause")
+time.sleep(1)
 picture("paused")
 tap(225, 140)
-time.sleep(4)
+wait_for("title")
+time.sleep(1)
 picture("left_the_chase")
 if not in_front():
     problems.append("leaving a chase closed the whole game")
@@ -212,7 +251,7 @@ if in_front():
 
 # random fingers everywhere
 start()
-time.sleep(12)
+wait_for("title")
 say(shell("timeout 240 monkey -p %s --throttle 30 --pct-touch 75 --pct-motion 20 --pct-nav 0 --pct-majornav 0 --pct-syskeys 0 --pct-appswitch 5 --pct-anyevent 0 "
           "--pct-trackball 0 --pct-flip 0 --pct-pinchzoom 0 -s 7 2500 2>&1 | tail -4" % APP, timeout=300))
 picture("after_random_fingers")
@@ -229,14 +268,8 @@ for i in range(10):
     shell("am force-stop " + APP)
     time.sleep(1)
     start()
-    time.sleep(5)
-    if running() and in_front():
-        good += 1
-    else:
-        why("start number %d" % (i + 1))
+    good += wait_for("title", 40)
 say("opened %d of 10 times" % good)
-if good < 10:
-    problems.append("opened only %d of 10 times" % good)
 
 log = adb("logcat", "-d", "-v", "time", timeout=300).decode(errors="replace")
 with open(out + "/log.txt", "w") as f:

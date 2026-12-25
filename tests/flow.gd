@@ -67,16 +67,18 @@ func campaign() -> void:
 	await wait(1.0)
 	while not Save.all_done() and chases < 80:
 		var i := Save.next_level()
+		var tell := Story.before(i)
 		if app.top() == "title":
 			await press("Chase")
 		else:
 			var b := find("Next chase")
 			await press("Next chase" if b != null else "Try again")
 		await wait(0.8)
+		check((app.top() == "story") != tell.is_empty(), "story before %s: %s" % [D.level(i).id, app.top()])
 		if app.top() == "story":
-			parts += 1
-			check(chases == 0, "the story came back before chase %d" % (chases + 1))
-			await read_story()
+			check(app.stack[-1].data.parts == tell, "told %s instead of %s" % [app.stack[-1].data.parts, tell])
+			parts += tell.size()
+			await read_story(i % 5 == 3)
 			await wait(0.8)
 		check(app.g != null, "chase didn't start")
 		if app.g == null:
@@ -118,9 +120,24 @@ func campaign() -> void:
 			check(app.top() == "title", "back from shop went to " + app.top())
 			_check_file("after shopping")
 	check(Save.all_done(), "never finished the game")
-	check(parts == 6, "%d of 6 parts of the story were told" % parts)
+	check(parts == Story.PARTS.size(), "%d of %d parts of the story were told" % [parts, Story.PARTS.size()])
 	print("beat the game in %d chases, %d stars" % [chases, Save.total_stars()])
 	app.go("title")
+	await wait(0.4)
+	# and all of it again, from the map
+	app.open("map")
+	await wait(0.4)
+	await press("The story so far")
+	await wait(0.4)
+	check(app.top() == "story", "the map doesn't tell the story")
+	var pages := 0
+	for page_: Array in app.stack[-1]._pages:
+		pages += page_.size()
+	check(pages == 38, "%d pictures in the whole story" % pages)
+	await read_story()
+	await wait(0.4)
+	check(app.top() == "map", "after the story comes " + app.top())
+	app._back()
 	await wait(0.4)
 	await press("Midnight\nfeast")
 	await press("Chase")

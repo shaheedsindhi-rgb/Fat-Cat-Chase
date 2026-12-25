@@ -52,6 +52,7 @@ var _whole := 0.0
 var _jumps_seen := 0
 var _pet_note := 0.0
 var _left := false
+var _told := ""
 
 
 func _ready() -> void:
@@ -258,8 +259,10 @@ func _change(what: Callable, middle: Vector2) -> void:
 
 ## level 0 to 24, or -1 for Midnight feast.
 func start_chase(level: int, mods: Array) -> void:
-	if not Story.seen("start"):
-		_change(open.bind("story", {"parts": ["start"], "then": start_chase.bind(level, mods.duplicate()), "last": "Chase!"}), Vector2(size.x * 0.5, home.floor_at * size.y - 90.0))
+	var tell := Story.before(level)
+	if not tell.is_empty():
+		var small := "%s  %s" % [D.level(level).id, D.level(level).name] if level >= 0 else ""
+		_change(open.bind("story", {"parts": tell, "then": start_chase.bind(level, mods.duplicate()), "last": "Chase!", "small": small}), Vector2(size.x * 0.5, home.floor_at * size.y - 90.0))
 		return
 	_change(_begin.bind(level, mods.duplicate()), Vector2(size.x * 0.5, home.floor_at * size.y - 90.0) if g == null else Vector2(size.x * 0.3, view.ground - 40.0))
 
@@ -357,6 +360,7 @@ func _on_toy() -> void:
 
 func _process(dt: float) -> void:
 	_idle(minf(dt, 1.0))
+	_tell()
 	dt = minf(dt, 0.1)
 	if _guard_t > 0.0:
 		_guard_t -= dt
@@ -396,6 +400,16 @@ func _process(dt: float) -> void:
 		_block(0.6)
 	elif g.phase == "done" and not _wiping:
 		_finish()
+
+## One line in the phone's own log for each screen, so tests/phone.py can follow.
+func _tell() -> void:
+	var now := top()
+	if now == "" and g != null:
+		now = "chase"
+	if now != _told and not _wiping:
+		_told = now
+		if OS.has_feature("mobile"):
+			print("screen: ", now)
 
 func _feed_events() -> void:
 	var list := g.events

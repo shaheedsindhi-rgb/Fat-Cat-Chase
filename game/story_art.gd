@@ -11,7 +11,7 @@ const GOLD := Color("ffd84d")
 const WORLDS := ["kitchen", "garden", "roofs", "sewer", "moon"]
 const BOSSES := ["cheddar", "baroness", "shadow", "king", "mecha"]
 ## Where a voice comes from, as a share of the panel: the bubble points there.
-const MOUTHS := {"gone": Vector2(0.63, 0.4), "go": Vector2(0.33, 0.45), "home": Vector2(0.72, 0.4), "end": Vector2(0.78, 0.46)}
+const MOUTHS := {"gone": Vector2(0.63, 0.4), "go": Vector2(0.33, 0.45), "home": Vector2(0.72, 0.4), "end": Vector2(0.78, 0.46), "l19": Vector2(0.44, 0.72)}
 
 var w := 420.0
 var h := 250.0

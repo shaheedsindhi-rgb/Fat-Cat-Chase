@@ -397,6 +397,38 @@ func story() -> void:
 	await wait(0.6)
 	await shot("st_91_map")
 
+## The bits between the levels, each on its own, then all together.
+func bits() -> void:
+	await boot()
+	Save.tips = {"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1, "st_start": 1}
+	for i in range(1, 25):
+		var id := "l%d" % i
+		if not Story.PARTS.has(id):
+			continue
+		Save.fat = 0.05 + i * 0.07
+		app.open("story", {"parts": [id], "then": app.close, "last": "Chase!", "small": "%s  %s" % [D.level(i).id, D.level(i).name]})
+		var s: Node = app.stack[-1]
+		await wait(1.62)
+		await shot("bit_%02d" % i)
+		s._finish()
+		await wait(0.3)
+	app.open("story", {"parts": Story.so_far(5), "then": app.close, "last": "Back to the map"})
+	var book: Node = app.stack[-1]
+	var n := 0
+	while app.top() == "story" and n < 40:
+		while book._up < book._pages[book._page].size():
+			await wait(0.8)
+			book._on()
+		await wait(1.2)
+		if book._names[book._page] in ["Crumb Kitchen", "Cheese Moon"]:
+			await shot("book_%02d" % n)
+		n += 1
+		if book._page == book._pages.size() - 1:
+			book._finish()
+			await wait(0.3)
+		else:
+			book._on()
+
 ## The studio's intro, a picture every 0.1 seconds.
 func intro() -> void:
 	await boot(true, true)

@@ -51,7 +51,8 @@ Settings has **Hold to run** for anyone who can't or doesn't want to tap fast.
 | `game/chase.gd` | the rules of a chase, without any drawing |
 | `game/chase_view.gd` | what a chase looks and sounds like |
 | `game/story.gd` | every word of the story |
-| `game/story_art.gd` | the pictures of the story |
+| `game/story_art.gd` | the pictures at the start and after each boss |
+| `game/story_bits.gd` | the pictures between the levels |
 | `game/intro.gd` | Shadrack, the fox at the start |
 | `game/main.gd` | screens, lessons, saving, the back button |
 | `game/ui/` | one file for each menu |

@@ -26,11 +26,12 @@ var _bands: Array[Control] = []
 
 func build() -> void:
 	var col := page("Map")
+	if Story.seen("start"):
+		# above the list, which opens further down later in the game
+		col.add_child(_story())
 	var list := Kit.vbox(12)
 	_scroll = Kit.scroll(list)
 	col.add_child(_scroll)
-	if Story.seen("start"):
-		list.add_child(_story())
 	if Save.feast_open():
 		list.add_child(_feast())
 	for w in D.WORLDS.size():

@@ -22,6 +22,7 @@ var _pen := Pen.new()
 var _fox: Art.Sheet
 var _over := false
 var _sung := false
+var _clock := 0
 
 
 func _ready() -> void:
@@ -30,8 +31,12 @@ func _ready() -> void:
 	_fox = Art.sheet("intro/fox")
 
 func _process(dt: float) -> void:
-	# a slow first frame must not swallow the beginning
-	t += minf(dt, 0.05)
+	var now := Time.get_ticks_msec()
+	var real := (now - _clock) * 0.001
+	_clock = now
+	# a slow first frame must not swallow the beginning; from there on a slow
+	# phone skips frames, so that he keeps time with his music
+	t += minf(dt, 0.05) if t < 0.0 else clampf(real, minf(dt, 0.05), 0.4)
 	if not _sung and t >= 0.0:
 		_sung = true
 		Sound.play("shadrack")

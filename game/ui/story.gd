@@ -4,6 +4,7 @@ extends "res://game/ui/screen.gd"
 
 const Story = preload("res://game/story.gd")
 const StoryArt = preload("res://game/story_art.gd")
+const StoryBits = preload("res://game/story_bits.gd")
 const PaintLayer = preload("res://game/paint_layer.gd")
 const READ := 0.75
 const GAP := 10.0
@@ -13,13 +14,14 @@ const GAP := 10.0
 class Frame extends Control:
 	var id := ""
 	var t := 0.0
-	var art := StoryArt.new()
+	var art: StoryArt
 	var _back := PaintLayer.new()
 	var _front := PaintLayer.new()
 
 	func _init(p_id: String) -> void:
 		id = p_id
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		art = StoryBits.new() if Story.world_of(id) >= 0 else StoryArt.new()
 		art.wear = Save.wear
 		art.fat = Save.fat
 		art.ready_for(id)
@@ -92,9 +94,9 @@ var _go: Kit.Chunky
 func build() -> void:
 	solid = true
 	for id: String in data.parts:
-		for page_: Array in Story.PARTS[id]:
+		for page_: Array in Story.pages(id):
 			_pages.append(page_)
-			_names.append(Story.NAMES[id])
+			_names.append(Story.title(id))
 	_page = clampi(int(data.get("page", 0)), 0, _pages.size() - 1)
 	var bg := ColorRect.new()
 	bg.color = Kit.DEEP
@@ -122,13 +124,13 @@ func build() -> void:
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_hint.offset_top = -58.0 - Kit.safe_bottom
 	_hint.offset_bottom = -24.0 - Kit.safe_bottom
-	_go = Kit.button(data.get("last", "Go on"), "pri", 23)
+	_go = Kit.button(data.get("last", "Go on"), "pri", 23, data.get("small", ""))
 	_go.visible = false
 	_go.pressed.connect(_finish)
 	add_child(_go)
 	var wide := minf(app.size.x, 600.0) - 20.0
-	_go.size = Vector2(wide, 62.0)
-	_go.position = Vector2((app.size.x - wide) * 0.5, app.size.y - Kit.safe_bottom - 72.0)
+	_go.size = Vector2(wide, maxf(62.0, _go.get_combined_minimum_size().y))
+	_go.position = Vector2((app.size.x - wide) * 0.5, app.size.y - Kit.safe_bottom - 10.0 - _go.size.y)
 	_open_page(int(data.get("up", 1)))
 
 ## The phone's back button skips, like the button does.
@@ -145,8 +147,13 @@ func _open_page(show_now := 1) -> void:
 	var left: float = (app.size.x - wide) * 0.5
 	var y := Kit.safe_top + 62.0
 	var room: float = app.size.y - Kit.safe_bottom - 84.0 - y - GAP * (page_.size() - 1)
+	var tall := floorf(room / page_.size())
+	if Story.world_of(page_[0][0]) >= 0:
+		# these are meant to be nearly square
+		var most := floorf(wide * 1.14)
+		y += maxf(0.0, (tall - most) * page_.size() * 0.42)
+		tall = minf(tall, most)
 	for i in page_.size():
-		var tall := floorf(room / page_.size())
 		_spots.append(Rect2(left, y, wide, tall))
 		y += tall + GAP
 	for i in clampi(show_now, 1, page_.size()):
@@ -180,6 +187,8 @@ func _show_next(quietly := false) -> void:
 		show_go.tween_property(_go, "modulate:a", 1.0, 0.2)
 	if Story.MUSIC.has(item[0]):
 		Sound.music(Story.MUSIC[item[0]])
+	elif Story.world_of(item[0]) >= 0:
+		Sound.music(Story.D.WORLDS[Story.world_of(item[0])].id)
 	if quietly:
 		return
 	Sound.play("hop", 0.8 + 0.12 * _up)
@@ -222,6 +231,10 @@ func _words(f: Frame, item: Array) -> void:
 	# beside her head if there is room above the others, else over it
 	var high := maxf(10.0, v.aim.y - big.y - 130.0) if f.size.y > 500.0 else 10.0
 	var x := v.aim.x - big.x * 0.8 if high > 10.0 else (10.0 if v.aim.x > f.size.x * 0.5 else f.size.x - big.x - 10.0)
+	if Story.world_of(item[0]) >= 0:
+		# a mouse is small, so its bubble sits right on top
+		high = maxf(10.0, v.aim.y - big.y - 34.0)
+		x = v.aim.x - big.x * 0.6
 	v.position = Vector2(clampf(x, 10.0, f.size.x - big.x - 10.0), high)
 	v.pivot_offset = Vector2(big.x * 0.5, big.y)
 	v.scale = Vector2.ZERO
@@ -261,7 +274,10 @@ func _finish() -> void:
 		return
 	_over = true
 	for id: String in data.parts:
-		Story.mark(id)
+		if Story.PARTS.has(id):
+			Story.mark(id)
 	Save.commit()
-	Sound.music("home")
+	# straight on to the chase with the music of that world
+	if Story.world_of(data.parts[-1]) < 0 or not data.parts[-1].begins_with("l"):
+		Sound.music("home")
 	(data.then as Callable).call()
