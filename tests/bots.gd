@@ -1,6 +1,6 @@
 extends SceneTree
 ## Test players for checking balance and hunting bugs. Run with:
-##   godot --headless --path . --script res://tests/bots.gd -- [table|campaign|feast|fuzz]
+##   godot --headless --path . --script res://tests/bots.gd -- [quick|table|campaign|feast|duels|blind|fuzz]
 
 const D = preload("res://game/data.gd")
 const Chase = preload("res://game/chase.gd")
@@ -52,7 +52,7 @@ func play(level: int, stats: D.Stats, toy: String, lv: int, seed_: int, rate: fl
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
-	call(args[0] if args.size() > 0 else "table")
+	call(args[0] if args.size() > 0 else "quick")
 	quit()
 
 ## What someone who shops sensibly has bought by the time they reach a level.
@@ -61,6 +61,22 @@ func _outfit(level: int) -> Array:
 	for id: String in D.TRAINING:
 		training[id] = mini(D.TRAINING[id].max, int(level * {"paws": 0.55, "legs": 0.5, "lungs": 0.45, "belly": 0.35, "pounce": 0.25, "toys": 0.25}[id]))
 	return [training, {"kitten": mini(10, level / 3)}, D.TOY_ORDER[mini(4, level / 5)], 1 + level / 8]
+
+## What every build has to get through: an average player on every level,
+## and a pile of random games.
+func quick() -> void:
+	var line := ""
+	for lv in D.LEVEL_COUNT:
+		var fit := _outfit(lv)
+		var won := 0
+		for s in 6:
+			var o := play(lv, D.make_stats(fit[0], fit[1], []), fit[2], fit[3], s * 31 + lv, 5.2, 0.65)
+			if o.bad != "":
+				print("PROBLEM level ", lv, ": ", o.bad)
+			won += 1 if o.r.cleared else 0
+		line += "%s %d of 6, " % [D.level(lv).id, won]
+	print("an average player, first try: ", line)
+	fuzz(150)
 
 ## Every level, every kind of player: how it ends the first time round.
 func table() -> void:
@@ -161,12 +177,12 @@ func campaign() -> void:
 			out += "%d " % tries
 		print(out, "\n", stars, " = ", sum, "\n", lens, "\n  whole game %d min, upgrades %s %s, toy %s" % [int(total / 60.0), training, helpers, toy])
 
-func fuzz() -> void:
+func fuzz(games := 700) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4242
 	var runs := 0
 	var problems := 0
-	for i in 700:
+	for i in games:
 		var mods := []
 		for id: String in D.MODIFIERS:
 			if rng.randf() < 0.3:
@@ -187,7 +203,7 @@ func fuzz() -> void:
 		if o.bad != "":
 			problems += 1
 			print("PROBLEM level %d toy %s mods %s: %s" % [level, toy, mods, o.bad])
-	print("fuzz: %d random games, %d problems" % [runs, problems])
+	print("%d random games, %d of them with problems" % [runs, problems])
 
 ## How long does the endless mode last, and what does it score?
 func feast() -> void:
@@ -248,3 +264,42 @@ func blind() -> void:
 					won += 1 if play(lv, D.make_stats(fit[0], fit[1], []), fit[2], fit[3], s * 31 + lv, rate, 1.0, 1.0 / 60.0, 900.0, b).r.cleared else 0
 				line += "%4d" % (won * 100 / 16)
 			print("%.0f taps a second, %s: %s" % [rate, "never jumps    " if every == 0.0 else "a jump / %.1f s" % every, line])
+
+## The bosses only: how long they last and how often they hit back.
+func duels() -> void:
+	for lv in [4, 9, 14, 19, 24]:
+		var fit := _outfit(lv)
+		var line := "%s:" % D.level(lv).name
+		for who: Array in PEOPLE + [["never jumps", 6.0, -1.0], ["mashes", 9.0, -1.0]]:
+			var won := 0
+			var time := 0.0
+			var bumps := 0.0
+			for s in 24:
+				var g := Chase.new(lv, D.make_stats(fit[0], fit[1], []), fit[2], fit[3], s * 77 + lv)
+				var b: RefCounted = Bot.new()
+				if who[2] < 0.0:
+					b = Blind.new()
+					b.every = 0.0 if who[0] == "never jumps" else 1.0
+				else:
+					b.skill = who[2]
+				b.rate = who[1]
+				b.rng.seed = s * 7919 + 13
+				g.wave_no = g.waves.size() - 1          # straight to the boss
+				g.cat.fat = 0.5
+				var t := 0.0
+				while g.phase != "done" and t < 300.0:
+					var do: Dictionary = b.decide(g, 1.0 / 60.0)
+					for i in do.taps:
+						g.tap()
+					if do.toy:
+						g.use_toy()
+					if do.jump:
+						g.jump()
+					g.step(1.0 / 60.0)
+					g.events.clear()
+					t += 1.0 / 60.0
+				won += 1 if g.cleared else 0
+				time += t
+				bumps += g.bonks
+			line += "  | %s %d%% %.0f s %.1f bumps" % [who[0], won * 100 / 24, time / 24.0, bumps / 24.0]
+		print(line)

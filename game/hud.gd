@@ -53,7 +53,7 @@ func start(game: Chase) -> void:
 	_combo = 1
 	_bump = 0.0
 	_shown = 0.0
-	_stars = 0
+	_stars = 1
 	_star_t = 0.0
 	_ahead = []
 	_next = 0
@@ -182,10 +182,8 @@ func _process(dt: float) -> void:
 	_shown = minf(g.score, lerpf(_shown, g.score, 1.0 - exp(-dt * 12.0)) + 1.0)
 	_star_t = maxf(0.0, _star_t - dt)
 	if not g.endless:
-		var n := 0
-		for i in 3:
-			if g.score >= g.level.stars[i] and g.score > 0 and (i < 2 or g.escaped == 0):
-				n = i + 1
+		# what it would be if you finished now
+		var n := g.stars()
 		if n > _stars:
 			_star_t = 0.6
 			Sound.play("star%d" % n)

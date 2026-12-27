@@ -1,8 +1,13 @@
-# Fat Cat Chase (test build 0.2)
+# Fat Cat Chase (test build 0.3)
 
 A side-scrolling clicker by **Shadrack Games**. The faster you tap, the faster
 the cat runs. Catch rats, get fat, and the owner pays you in treats. Five bosses
 have cut her Golden Cheese in five, and the cat wants it back.
+
+Every rat in a row pushes the score up: x2, x3 and on. Bumping into things costs
+half a heart, a rat that gets away costs a whole one. After level 1-3 the endless
+mode opens, **Midnight feast**, with a leaderboard. For now that board is a trial:
+it lives on the phone, for everybody who plays on that phone.
 
 Made for **Godot 4.8**. No plugins needed.
 
@@ -19,9 +24,10 @@ ask if you are sure.
 ## A new build
 
 Every change you save in this repository makes a new app by itself. Watch it
-under **Actions**: about five minutes later the file under **Releases** is the
-new one. After that a pretend phone plays the game for a few minutes, and its
-pictures are kept with the run.
+under **Actions**. Four pretend phones install it first and play it: an ordinary
+one, an old one, a small one and a tablet. Only when all four got through does the
+file under **Releases** become the new one, about twenty minutes later. The
+pictures they took are kept with the run.
 
 A new build normally installs over the old one and keeps your progress. If
 Android says the app was not installed, uninstall the old one first. That
@@ -50,6 +56,7 @@ Settings has **Hold to run** for anyone who can't or doesn't want to tap fast.
 | `game/data.gd` | every number worth changing: mice, levels, toys, prices, modifiers, clothes |
 | `game/chase.gd` | the rules of a chase, without any drawing |
 | `game/chase_view.gd` | what a chase looks and sounds like |
+| `game/board.gd` | the leaderboard. Only this file has to change when there is a server |
 | `game/story.gd` | every word of the story |
 | `game/story_art.gd` | the pictures at the start and after each boss |
 | `game/story_bits.gd` | the pictures between the levels |
@@ -70,7 +77,9 @@ godot --headless --fixed-fps 60 --path . res://tests/flow.tscn -- campaign
 godot --headless --fixed-fps 60 --path . res://tests/flow.tscn -- monkey 1
 godot --headless --fixed-fps 60 --path . res://tests/flow.tscn -- jumping
 godot --headless --fixed-fps 60 --path . res://tests/flow.tscn -- saves
-python3 tests/phone.py Fat_Cat_Chase.apk pictures     # needs an Android emulator
+godot --headless --fixed-fps 60 --path . res://tests/flow.tscn -- board
+godot --headless --fixed-fps 60 --path . res://tests/flow.tscn -- endless
+python3 tests/phone.py Fat_Cat_Chase.apk pictures 540x1200 210     # needs an Android emulator
 ```
 
 ## Credits

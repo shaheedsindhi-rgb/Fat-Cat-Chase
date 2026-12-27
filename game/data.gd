@@ -33,15 +33,15 @@ const MICE := {
 	"gold": {"name": "Goldie", "hp": 1, "spd": 1.12, "val": 45.0, "fat": 0.1, "extra": 0.0,
 		"act": "Rare, quick and leaking treats.", "tip": "Drop everything and tap."},
 	"decoy": {"name": "Decoy", "hp": 1, "spd": 1.0, "val": 0.0, "fat": 0.0, "extra": 99.0, "act": "", "tip": ""},
-	"cheddar": {"name": "Big Cheddar", "boss": true, "hp": 6, "spd": 1.0, "val": 40.0, "fat": 0.3, "extra": 44.0, "scale": 2.05,
+	"cheddar": {"name": "Big Cheddar", "boss": true, "hp": 7, "spd": 1.0, "val": 40.0, "fat": 0.3, "extra": 60.0, "scale": 2.05,
 		"act": "Rolls whole cheeses at you, then has to catch his breath.", "tip": "Jump the cheese. Bite while he pants."},
-	"baroness": {"name": "Baroness Burrow", "boss": true, "hp": 7, "spd": 1.0, "val": 48.0, "fat": 0.3, "extra": 52.0, "scale": 1.95,
+	"baroness": {"name": "Baroness Burrow", "boss": true, "hp": 10, "spd": 1.0, "val": 48.0, "fat": 0.3, "extra": 78.0, "scale": 1.95,
 		"act": "Digs, throws dirt, then comes up dizzy.", "tip": "Dodge the dirt, then bite while she sees stars."},
-	"shadow": {"name": "Shadow Squeak", "boss": true, "hp": 8, "spd": 1.0, "val": 56.0, "fat": 0.25, "extra": 60.0, "scale": 1.7,
+	"shadow": {"name": "Shadow Squeak", "boss": true, "hp": 10, "spd": 1.0, "val": 56.0, "fat": 0.25, "extra": 92.0, "scale": 1.7,
 		"act": "Throws stars high and low, and hides among copies.", "tip": "Jump the low stars, stay down for the high ones. The real one wears the red scarf."},
-	"king": {"name": "The Rat King", "boss": true, "hp": 9, "spd": 1.0, "val": 64.0, "fat": 0.35, "extra": 66.0, "scale": 2.2,
+	"king": {"name": "The Rat King", "boss": true, "hp": 11, "spd": 1.0, "val": 64.0, "fat": 0.35, "extra": 104.0, "scale": 2.2,
 		"act": "Sends his guards at you and stamps his feet.", "tip": "Land on the guards, jump the shockwaves, bite when he stops to shout."},
-	"mecha": {"name": "Mecha Mouse", "boss": true, "hp": 12, "spd": 1.0, "val": 80.0, "fat": 0.4, "extra": 80.0, "scale": 2.1,
+	"mecha": {"name": "Mecha Mouse", "boss": true, "hp": 16, "spd": 1.0, "val": 80.0, "fat": 0.4, "extra": 130.0, "scale": 2.1,
 		"act": "Rockets, a laser and a jetpack.", "tip": "Jump the laser. When it hovers, jump and bite."},
 }
 const DEX := ["squeak", "dash", "snap", "chunk", "boing", "dig", "float", "sling", "ninja", "tin", "boo", "gold",
@@ -61,7 +61,7 @@ const WORLDS := [
 	{"id": "kitchen", "name": "Crumb Kitchen", "mult": 1.0, "grav": 1.0, "props": ["pot", "carton", "banana"], "high": "pan", "loot": "pothelm", "levels": [
 		{"name": "First crumbs", "waves": "squeak|squeak|squeak|squeak|squeak", "obs": 0.0},
 		{"name": "Mind the pots", "waves": "squeak|dash|squeak|dash|squeak|dash", "obs": 0.55},
-		{"name": "Oh, snap", "waves": "squeak|snap|dash|snap|squeak|dash|snap", "obs": 0.5, "snack": 4},
+		{"name": "Oh, snap", "waves": "squeak|snap|dash|snap|squeak|dash|snap", "obs": 0.42, "snack": 4},
 		{"name": "Second helping", "waves": "dash|chunk|snap|squeak,squeak|chunk|dash|snap,squeak", "obs": 0.6, "snack": 4, "twist": "spill"},
 		{"name": "Big Cheddar", "waves": "squeak|snap|dash|chunk|cheddar", "obs": 0.5, "snack": 4, "boss": true}]},
 	{"id": "garden", "name": "Wild Garden", "mult": 1.7, "grav": 1.0, "props": ["flowerpot", "gnome", "can"], "high": "hive", "loot": "goggles", "levels": [
@@ -69,7 +69,7 @@ const WORLDS := [
 		{"name": "Molehills", "waves": "dig|snap|dig|boing|dig,squeak|chunk|dash|dig", "obs": 0.65, "snack": 4},
 		{"name": "Up, up and away", "waves": "float|squeak|float|dig|float,dash|snap|boing|float", "obs": 0.65, "snack": 4, "twist": "breeze"},
 		{"name": "Food fight", "waves": "sling|boing|sling|float|chunk|sling,dig|dash|sling", "obs": 0.7, "snack": 4},
-		{"name": "Baroness Burrow", "waves": "boing|sling|float|dig|baroness", "obs": 0.5, "snack": 4, "boss": true}]},
+		{"name": "Baroness Burrow", "waves": "boing|sling|float|dig|baroness", "obs": 0.65, "snack": 4, "boss": true}]},
 	{"id": "roofs", "name": "Moonlit Roofs", "mult": 2.8, "grav": 1.0, "props": ["chimney", "vent", "crate"], "high": "bat", "loot": "headband", "levels": [
 		{"name": "Smoke signals", "waves": "ninja|dash|ninja|boing|snap|ninja,squeak|float|sling|ninja", "obs": 0.7, "snack": 5},
 		{"name": "Tin hats", "waves": "tin|ninja|float|tin|dash,dash|sling|tin|chunk", "obs": 0.75, "snack": 4},
@@ -80,14 +80,14 @@ const WORLDS := [
 		{"name": "Boo!", "waves": "boo|dash|boo|snap|boo,squeak|sling|boo|tin|boo+swift", "obs": 0.75, "snack": 5, "twist": "dark"},
 		{"name": "Slime time", "waves": "sling|dig|boo|tin|float|ninja|boo,boing|chunk|dash+swift", "obs": 0.8, "snack": 5, "twist": "slime"},
 		{"name": "Bad plumbing", "waves": "snap+swift|boo|dash,dash|tin+rich|boing|sling|gold|boo|ninja|dig+tough", "obs": 0.85, "snack": 5},
-		{"name": "The deep end", "waves": "chunk+tough|ninja+swift|boo|float,sling|tin|dig+rich|boo+swift|snap,dash|boing+tiny|tin", "obs": 0.85, "snack": 5, "twist": "crowd"},
+		{"name": "The deep end", "waves": "chunk+tough|ninja+swift|boo|float,sling|tin|dig+rich|boo+swift|snap,dash|boing+tiny|tin", "obs": 0.7, "snack": 5, "twist": "deep"},
 		{"name": "The Rat King", "waves": "boo|tin|sling|snap+swift|king", "obs": 0.45, "snack": 4, "boss": true}]},
 	{"id": "moon", "name": "Cheese Moon", "mult": 6.8, "grav": 0.62, "props": ["cheeserock", "crater", "dish"], "high": "ufo", "loot": "spacehelm", "levels": [
 		{"name": "One small step", "waves": "boing|float|dash+swift|boing,boing|dig|ninja|boing+rich|chunk|float,snap", "obs": 0.75, "snack": 5},
 		{"name": "Crater hop", "waves": "tin|boo|float+swift|sling|chunk+tough|ninja|gold|dig|boo,dash|tin+rich", "obs": 0.8, "snack": 5, "twist": "craters"},
-		{"name": "The dark side", "waves": "boo,boo|snap+swift|ninja+tough|tin|float,float|dash+tiny|sling+rich|boo|dig,sling|chunk+swift", "obs": 0.85, "snack": 5, "twist": "dark"},
+		{"name": "The dark side", "waves": "boo,boo|snap+swift|ninja+tough|tin|float,float|dash+tiny|sling+rich|boo|dig,sling|chunk+swift", "obs": 0.78, "snack": 5, "twist": "dark"},
 		{"name": "Last supper", "waves": "chunk,snap|boing+swift|tin+tough|ninja,boo|gold|dig+swift|sling,float|chunk+rich|dash+swift,squeak+tiny|tin", "obs": 0.9, "snack": 5, "twist": "spill"},
-		{"name": "Mecha Mouse", "waves": "ninja|tin+swift|sling|boo|mecha", "obs": 0.4, "snack": 4, "boss": true}]},
+		{"name": "Mecha Mouse", "waves": "ninja|tin+swift|sling|boo|mecha", "obs": 0.6, "snack": 4, "boss": true}]},
 ]
 const LEVEL_COUNT := 25
 
@@ -97,11 +97,11 @@ const TWISTS := {
 	"spill": {"name": "Treats everywhere", "text": "Somebody dropped the whole biscuit tin.", "icon": "belly"},
 	"springs": {"name": "Double jump", "text": "Jump again while you are in the air.", "icon": "jump"},
 	"breeze": {"name": "Strong breeze", "text": "Everything floats, and so do you.", "icon": "floaty", "mod": "floaty"},
-	"moon": {"name": "Full moon", "text": "Zoomies come twice as fast tonight.", "icon": "catnip"},
-	"laundry": {"name": "Washing day", "text": "Shirts hang low over the roofs. Stay down.", "icon": "clutter"},
+	"moon": {"name": "Wild night", "text": "Zoomies come twice as fast under a full moon.", "icon": "catnip"},
+	"laundry": {"name": "Stay low", "text": "Somebody's shirts hang low over the roofs.", "icon": "clutter"},
 	"dark": {"name": "Lights out", "text": "You only see what your torch sees.", "icon": "dark", "mod": "dark"},
 	"slime": {"name": "Slime everywhere", "text": "It doesn't hurt. It does slow you down.", "icon": "sticky"},
-	"crowd": {"name": "Rush hour", "text": "An extra mouse joins every other wave.", "icon": "crowd", "mod": "crowd"},
+	"deep": {"name": "Under water", "text": "Hold your breath. You float in here.", "icon": "floaty", "mod": "floaty"},
 	"craters": {"name": "Full of holes", "text": "Craters all over, and they are slippery.", "icon": "clutter"},
 }
 ## The share of a level's par that earns the second and the third star.
@@ -216,6 +216,7 @@ const PROPS := {
 	"chimney": {"w": 46.0, "h": 48.0}, "vent": {"w": 50.0, "h": 34.0}, "crate": {"w": 46.0, "h": 46.0},
 	"barrel": {"w": 44.0, "h": 50.0}, "pipe": {"w": 58.0, "h": 34.0}, "slime": {"w": 68.0, "h": 10.0, "kind": "goo"},
 	"cheeserock": {"w": 54.0, "h": 42.0}, "crater": {"w": 62.0, "h": 8.0, "kind": "slip"}, "dish": {"w": 46.0, "h": 48.0},
+	"mound": {"w": 44.0, "h": 22.0},
 	# these hang down from above
 	"pan": {"w": 52.0, "h": 70.0, "kind": "high"}, "hive": {"w": 50.0, "h": 60.0, "kind": "high"}, "bat": {"w": 48.0, "h": 60.0, "kind": "high"},
 	"wash": {"w": 54.0, "h": 78.0, "kind": "high"},
@@ -269,12 +270,11 @@ static func apply_twist(s: Stats, id: String) -> void:
 	match id:
 		"spill": s.spill = true
 		"springs": s.jumps = maxi(2, s.jumps)
-		"breeze": s.grav *= 0.6
+		"breeze", "deep": s.grav *= 0.6
 		"moon": s.zoom_tap *= 2.0
 		"laundry": s.hang = true
 		"dark": s.dark = true
 		"slime": s.only = "slime"
-		"crowd": s.crowd = true
 		"craters": s.only = "crater"
 
 static func make_stats(training: Dictionary, helpers: Dictionary, mods: Array) -> Stats:

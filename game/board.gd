@@ -13,11 +13,11 @@ const KEEP := 40              ## more names than this and the lowest ones go
 ## The game's own characters, so that there is always somebody to beat. They
 ## are marked as such on the board: nobody should take them for real players.
 const RIVALS := [
-	{"name": "Shadrack", "icon": "face_fox", "score": 150000, "line": "He runs the place."},
-	{"name": "Mecha Mouse", "icon": "face_mecha", "score": 80000, "line": "Runs on batteries."},
-	{"name": "The Rat King", "icon": "face_king", "score": 45000, "line": "Expects a bow."},
-	{"name": "Shadow Squeak", "icon": "face_shadow", "score": 25000, "line": "Was never here."},
-	{"name": "Baroness Burrow", "icon": "face_baroness", "score": 12000, "line": "Dug her way up."},
+	{"name": "Shadrack", "icon": "face_fox", "score": 120000, "line": "He runs the place."},
+	{"name": "Mecha Mouse", "icon": "face_mecha", "score": 70000, "line": "Runs on batteries."},
+	{"name": "The Rat King", "icon": "face_king", "score": 40000, "line": "Expects a bow."},
+	{"name": "Shadow Squeak", "icon": "face_shadow", "score": 20000, "line": "Was never here."},
+	{"name": "Baroness Burrow", "icon": "face_baroness", "score": 10000, "line": "Dug her way up."},
 	{"name": "Big Cheddar", "icon": "face_cheddar", "score": 5000, "line": "Stopped for a snack."},
 	{"name": "Squeak", "icon": "face_squeak", "score": 1500, "line": "Doing his best."},
 ]

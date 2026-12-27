@@ -20,6 +20,7 @@ const SHARDS := {
 	"crate": [Color("d9a35c"), Color("94612d")], "barrel": [Color("e0a52e"), Color("a8e05f")], "pipe": [Color("5b8f8a"), Color("8fc4ba")],
 	"cheeserock": [Color("ffd24a"), Color("e09f2c")], "dish": [Color("eef3f9"), Color("ff6a55")],
 	"pan": [Color("565a72"), Color("7f86a3")], "hive": [Color("f0b53d"), Color("e0a02e"), Color("b97a1c")], "tyre": [Color("4a4560"), Color("a8e05f")],
+	"mound": [Color("a9744c"), Color("7d5233")],
 	"ufo": [Color("c3cede"), Color("a9f0e4"), Color("8ddc6f")], "wash": [Color("ff8f7a"), Color("fff3dc")]}
 const SHADE := Color(0.12, 0.055, 0.2, 0.28)
 
@@ -851,6 +852,7 @@ static func paint_kind(p: Pen, kind: String, t_: float) -> void:
 				p.oval(at.x - 1.0, at.y - 4.4 - absf(sin(t_ * 40.0)) * 1.4, 3.2, 2.6, Color(1, 1, 1, 0.8))
 				p.oval(at.x, at.y, 5.4, 4.2, D.INK)
 				p.oval(at.x, at.y, 3.6, 2.6, Color("ffd84d"))
+		"mound": p.img_at(s, "mound_0", 0.0, 0.0, 1.05)
 		"wash":
 			# flaps a little, from the pegs down
 			p.move(0.0, -70.0)
@@ -906,6 +908,14 @@ func _paint_hazard(p: Pen, z: Chase.Thing) -> void:
 			# the sprite flies left, nose first
 			p.turn(Vector2(-z.vx, z.vh).angle())
 			p.img(Art.things, "rocket_%d" % (int(z.t * 30.0) % 2))
+			p.pop()
+		"pan":
+			# spins round its own middle
+			p.push()
+			p.move(x, -z.h)
+			p.turn(-z.t * 11.0)
+			p.move(0.0, 38.0)
+			p.img(Art.things, "prop_pan_0")
 			p.pop()
 		_: p.img_at(Art.things, z.kind, x, -z.h, 1.0, z.t * (18.0 if z.kind == "star" else 7.5))
 
@@ -1037,7 +1047,7 @@ func _paint_effects(p: Pen) -> void:
 		if z.kind == "laser" and z.aim != null:
 			var a := clampf(z.life / 0.12, 0.0, 1.0)
 			var wide := 13.0 + 5.0 * sin(t * 70.0)
-			var y := -20.0 - sin(t * 60.0)
+			var y := (-126.0 if z.high else -20.0) - sin(t * 60.0)
 			var line := PackedVector2Array([Vector2(-40.0, y), Vector2(_x(z.aim.x) + 26.0, y)])
 			p.stroke(line, wide, Color(1.0, 0.37, 0.54, a))
 			p.stroke(line, wide * 0.5, Color(1, 1, 1, a))
@@ -1130,6 +1140,8 @@ func _paint_front(ci: CanvasItem) -> void:
 			var thick := 1.6 + (i % 3) * 0.7
 			ci.draw_set_transform_matrix(p.m)
 			ci.draw_colored_polygon(PackedVector2Array([Vector2(x, y), Vector2(x + long * 0.5, y - thick), Vector2(x + long * 1.25, y), Vector2(x + long * 0.5, y + thick)]), Color(1, 1, 1, a))
+	if g.level.get("twist", "") == "deep":
+		_paint_water(p)
 	_paint_arrow(p)
 	_paint_words(p)
 	for s in splats:
@@ -1148,6 +1160,20 @@ func _paint_front(ci: CanvasItem) -> void:
 		_paint_pain(ci, minf(0.62, pain * 1.5))
 	if fade > 0.0:
 		p.rect(0.0, 0.0, w, vh, Color(D.INK, 1.0 - absf(fade - 0.5) * 2.0))
+
+## Under water: everything a little blue, light moving over it, bubbles.
+func _paint_water(p: Pen) -> void:
+	p.fade_rect(0.0, 0.0, w, vh, Color(0.35, 0.85, 1.0, 0.16), Color(0.02, 0.3, 0.6, 0.3))
+	for i in 4:
+		var x := fposmod(i * 163.0 + sin(t * 0.35 + i * 1.7) * 60.0 - g.cat.x * 0.06, w + 200.0) - 100.0
+		var a := 0.05 + 0.03 * sin(t * 0.9 + i * 2.2)
+		p.ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+		p.ci.draw_polygon(PackedVector2Array([Vector2(x, 0.0), Vector2(x + 46.0, 0.0), Vector2(x - 60.0, ground), Vector2(x - 170.0, ground)]),
+			PackedColorArray([Color(1, 1, 1, a), Color(1, 1, 1, a), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.0)]))
+	for i in 9:
+		var up := fposmod(t * (34.0 + (i * 37) % 40) + i * 131.0, vh + 60.0)
+		var x := fposmod(i * 97.0 + sin(t * 1.6 + i) * 12.0 - g.cat.x * 0.35, w + 60.0) - 30.0
+		p.img_at(Art.bits, "bubble", x, vh - up, 0.35 + (i % 4) * 0.16, 0.0, Color(0.85, 0.97, 1.0, 0.75))
 
 ## Red closing in from the edges.
 func _paint_pain(ci: CanvasItem, a: float) -> void:

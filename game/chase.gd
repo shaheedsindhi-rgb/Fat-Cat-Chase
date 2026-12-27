@@ -740,7 +740,13 @@ func _lay_track() -> void:
 		elif roll > 0.955 and (endless or level.i >= 2):
 			_pickup("double", last + 190.0, 96.0)
 		var calm := 720.0 - 300.0 * minf(1.0, dens * 0.8)
-		gen_x = last + maxf(calm * rng.randf_range(0.85, 1.25), pace * 1.25)
+		gen_x = last + maxf(calm * rng.randf_range(0.85, 1.25), pace * lerpf(1.25, 1.0, tricks))
+
+func _molehill(x: float) -> void:
+	var p := _thing("mound", x, 0.0, 0.0)
+	p.w = D.PROPS.mound.w
+	p.tall = D.PROPS.mound.h
+	props.append(p)
 
 ## Something to jump over, of the kind this world has.
 func _put_prop(x: float, solid := false) -> void:
@@ -800,6 +806,8 @@ func _step_mice() -> void:
 			want *= 0.5
 		if m.boost > 0.0:
 			want = maxf(want, m.base * stats.mouse) + 330.0
+			if m.boss:
+				want = maxf(want, cat.ve + 330.0)   # always gets clear of you, however fast you are
 		if m.slow > 0.0:
 			want *= 0.38
 		if m.daze > 0.0:
@@ -915,7 +923,7 @@ func hurt(m: Mouse, amount: int, by: String) -> void:
 	m.hurt = 0.4
 	m.inv = 0.5 if by_bite else 0.12
 	if by_bite:
-		m.boost = 0.7 if m.boss else 0.55
+		m.boost = 0.8 if m.boss else 0.55
 		m.stun = 0.0
 		m.freeze = 0.0
 		m.lure = 0.0
@@ -942,7 +950,7 @@ func hurt(m: Mouse, amount: int, by: String) -> void:
 	elif m.type == "shadow" and (m.hp == 5 or m.hp == 3 or m.hp == 1):
 		_hide_among_copies(m)
 	elif m.boss and by_bite and m.act != "hover" and not m.pilot:
-		m.set_act("run", 0.9)
+		m.set_act("run", 0.45)                  # and hits back
 
 func _hide_among_copies(m: Mouse) -> void:
 	var from := m.x
@@ -977,7 +985,7 @@ func _catch(m: Mouse) -> void:
 	treats += got
 	var used := (m.born * m.base) / maxf(1.0, m.hole - m.x0)
 	var quick := used < QUICK and not m.boss and m.type != "gold"
-	hurry = clampf(hurry + (0.6 - used) * 0.3, -0.06, 0.6)
+	hurry = clampf(hurry + (0.6 - used) * 0.3, -0.06, 0.9)
 	var points := gain(m.val * 10.0 * (1.5 if air else 1.0) * (1.25 if quick else 1.0))
 	_set_combo(combo + (2 if air else 1))
 	if m.entry.is_empty() or not m.entry.bonus:
@@ -1163,7 +1171,7 @@ func _step_hazards() -> void:
 				z.dead = true
 				continue
 			z.x = m.x
-			if z.t > 0.06 and cat.h < 26.0 and not z.hit:
+			if z.t > 0.06 and (cat.h > 40.0 if z.high else cat.h < 26.0) and not z.hit:
 				z.hit = true
 				_bonk("laser", z)
 			continue
@@ -1546,14 +1554,24 @@ func _think_gold(m: Mouse, gap: float) -> void:
 		m.cool2 = 0.34
 		_pickup("treat", m.x - 20.0, 26.0)
 
+## Something that flies at the height of a jumping cat: stay on the floor.
+func _throw_high(m: Mouse, kind: String) -> void:
+	var z := _hazard(kind, m.x - 40.0, 100.0, 16.0, -190.0)
+	z.high = true
+	say("throw", {"m": m})
+
 func _think_cheddar(m: Mouse, gap: float) -> void:
 	m.mul = 1.0
 	if m.act == "windup":
 		m.mul = 0.95
 		if m.at <= 0.0:
-			_hazard("wheel", m.x - 60.0, 0.0, 25.0, -150.0)
-			say("roll", {"m": m})
+			if m.high:
+				_throw_high(m, "pan")
+			else:
+				_hazard("wheel", m.x - 60.0, 0.0, 25.0, -150.0)
+				say("roll", {"m": m})
 			m.count -= 1
+			m.high = m.hp <= 4 and rng.randf() < 0.45
 			m.set_act("windup" if m.count > 0 else "tired", 0.62 if m.count > 0 else 1.9)
 	elif m.act == "tired":
 		m.mul = 0.34
@@ -1561,7 +1579,8 @@ func _think_cheddar(m: Mouse, gap: float) -> void:
 			m.set_act("run", rng.randf_range(1.0, 1.5))
 	elif m.at <= 0.0:
 		if gap < view + 40.0:
-			m.count = 3 if m.hp <= 2 else (2 if m.hp <= 4 else 1)
+			m.count = 3 if m.hp <= 3 else (2 if m.hp <= 5 else 1)
+			m.high = m.hp <= 4 and rng.randf() < 0.4
 			m.set_act("windup", 0.65)
 		else:
 			m.set_act("run", 0.3)
@@ -1576,7 +1595,7 @@ func _think_baroness(m: Mouse, gap: float) -> void:
 				say("throw", {"m": m})
 				m.count -= 1
 				if m.count > 0:
-					m.set_act("aim", 0.5)
+					m.set_act("aim", 0.45)
 				else:
 					m.set_act("dive", 0.35)
 					say("dive", {"m": m})
@@ -1587,9 +1606,13 @@ func _think_baroness(m: Mouse, gap: float) -> void:
 				m.set_act("under", 1.5)
 		"under":
 			m.mul = 1.12
+			if m.cool <= 0.0 and gap > 170.0:
+				# leaves molehills behind, for you to jump
+				m.cool = 0.62
+				_molehill(m.x - 34.0)
 			if m.at <= 0.0:
 				m.dug = false
-				m.set_act("dizzy", 2.0)
+				m.set_act("dizzy", 1.8)
 				say("rise", {"m": m})
 		"dizzy":
 			m.mul = 0.3
@@ -1598,8 +1621,8 @@ func _think_baroness(m: Mouse, gap: float) -> void:
 		_:
 			if m.at <= 0.0:
 				if gap < view + 40.0:
-					m.count = 3 if m.hp <= 3 else 2
-					m.set_act("aim", 0.55)
+					m.count = 4 if m.hp <= 4 else 3
+					m.set_act("aim", 0.5)
 				else:
 					m.set_act("run", 0.3)
 
@@ -1641,9 +1664,13 @@ func _think_king(m: Mouse, gap: float) -> void:
 		"windup":
 			m.mul = 0.95
 			if m.at <= 0.0:
-				_hazard("shock", m.x - 50.0, 0.0, 24.0, -200.0)
-				say("stomp", {"m": m})
+				if m.high:
+					_throw_high(m, "wedge")
+				else:
+					_hazard("shock", m.x - 50.0, 0.0, 24.0, -200.0)
+					say("stomp", {"m": m})
 				m.count -= 1
+				m.high = rng.randf() < 0.45
 				m.set_act("windup" if m.count > 0 else "summon", 0.7)
 		"summon":
 			m.mul = 0.95
@@ -1659,7 +1686,8 @@ func _think_king(m: Mouse, gap: float) -> void:
 		_:
 			if m.at <= 0.0:
 				if gap < view + 40.0:
-					m.count = 2 if m.hp <= 5 else 1
+					m.count = 3 if m.hp <= 5 else 2
+					m.high = rng.randf() < 0.45
 					m.set_act("windup", 0.7)
 				else:
 					m.set_act("run", 0.3)
@@ -1667,7 +1695,7 @@ func _think_king(m: Mouse, gap: float) -> void:
 func _think_mecha(m: Mouse, gap: float) -> void:
 	m.mul = 1.0
 	if m.pilot:
-		m.mul = 0.3 if m.act == "trip" else 1.08
+		m.mul = 0.3 if m.act == "trip" else 1.14
 		if m.at <= 0.0:
 			if m.act == "trip":
 				m.set_act("run", rng.randf_range(1.2, 1.8))
@@ -1682,24 +1710,29 @@ func _think_mecha(m: Mouse, gap: float) -> void:
 				_lob(m, "rocket", 0.9)
 				say("rocket", {"m": m})
 				m.count -= 1
-				m.set_act("rockets" if m.count > 0 else "hot", 0.55 if m.count > 0 else 1.7)
+				m.set_act("rockets" if m.count > 0 else "hot", 0.5 if m.count > 0 else 1.5)
 		"charge":
 			m.mul = 0.97
 			if m.at <= 0.0:
 				m.set_act("laser", 0.45)
 				m.beam = _hazard("laser", m.x, 0.0, 0.0)
 				m.beam.aim = m
+				m.beam.high = m.high
 				m.beam.life = 0.45
 				say("laser", {"m": m})
 		"laser":
 			m.mul = 0.97
 			if m.at <= 0.0:
 				m.beam = null
-				m.set_act("hot", 1.7)
+				m.set_act("hot", 1.5)
 		"hover":
 			m.mul = 0.9
 			m.h = _damp(m.h, 100.0 + 10.0 * sin(m.t * 3.0), 5.0)
 			m.vh = 0.0
+			if m.cool <= 0.0 and gap > 90.0 and gap < view + 60.0:
+				m.cool = 1.0
+				_lob(m, "rocket", 0.8)
+				say("rocket", {"m": m})
 			if m.at <= 0.0:
 				m.set_act("fallen", 1.5)
 		"hot", "fallen":
@@ -1713,9 +1746,10 @@ func _think_mecha(m: Mouse, gap: float) -> void:
 					return
 				m.step = (m.step + 1) % 3
 				if m.step == 0:
-					m.count = 3 if m.hp <= 6 else 2
+					m.count = 4 if m.hp <= 8 else 3
 					m.set_act("rockets", 0.6)
 				elif m.step == 1:
+					m.high = rng.randf() < 0.45
 					m.set_act("charge", 0.95)
 				else:
 					m.set_act("hover", 3.4)

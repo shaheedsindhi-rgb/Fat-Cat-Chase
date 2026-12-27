@@ -88,12 +88,16 @@ func decide(g: Chase, dt: float) -> Dictionary:
 		var rel := sp - z.vx
 		var d := (z.x - (c.x + g.front() - 16.0)) / maxf(60.0, rel)
 		if z.kind == "laser":
-			need = need or not _notice(z.id).blind
+			# the sign above its head says which kind is coming
+			if z.high:
+				stay = stay or not _notice(z.id).blind
+			else:
+				need = need or not _notice(z.id).blind
 			continue
 		var n := _notice(z.id, 0.24)
 		if n.blind or t < n.at:
 			continue
-		if z.kind == "star" and z.high:
+		if z.high:
 			if d < 0.95 and d > -0.1:
 				stay = true
 		elif z.g > 0.0:
@@ -104,8 +108,11 @@ func decide(g: Chase, dt: float) -> Dictionary:
 	var m := g.target()
 	if m != null:
 		var gap := g.gap_to(m)
-		if m.act == "charge" and m.at < 0.16 and not _notice("c%d_%d" % [m.id, int(g.t)]).blind:
-			need = true
+		if m.act == "charge" and m.at < 0.8 and not _notice("c%d_%d" % [m.id, int(g.t)]).blind:
+			if m.high:
+				stay = true
+			elif m.at < 0.16:
+				need = true
 		if ((m.type == "float" and not m.popped) or m.act == "hover" or (m.act == "hop" and m.h > 30.0)) and gap < 26.0 and not m.phased:
 			need = need or rng.randf() < dt * 6.0 * (0.4 + 0.6 * skill)
 		toy_wait -= dt

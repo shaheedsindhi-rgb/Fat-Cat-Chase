@@ -172,7 +172,7 @@ static func _effects(p: Pen, m: Chase.Mouse, x: float, t: float, up: float) -> v
 			var q := fposmod(t * 1.4 + i / 3.0, 1.0)
 			p.img_at(Art.bits, "spark", x - 20.0 + i * 20.0, -m.h - 12.0 - q * 42.0, (5.0 * (1.0 - q) + 1.0) / 16.0, 0.0, Color("ffe14d"))
 	if m.act in ["windup", "aim", "charge", "rockets", "summon"] and m.stun <= 0.0 and m.freeze <= 0.0 and m.lure <= 0.0:
-		var high := m.act == "aim" and m.type == "shadow" and m.high
+		var high := m.high and m.act in ["aim", "windup", "charge"]
 		p.img_at(Art.things, "warn_high" if high else "warn", x - 4.0, -top - (34.0 if m.hp0 > 1 and not m.boss else 20.0), 1.0 + 0.16 * sin(t * 22.0))
 
 ## Drops of sweat, stars and steam round someone who has had enough.

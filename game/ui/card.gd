@@ -111,7 +111,11 @@ func _ladder() -> Control:
 	b.pad(12, 7)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.body.add_child(Kit.label("Leaders", 17, Kit.INK, 2))
-	b.pressed.connect(func() -> void: app.open("board"))
+	b.pressed.connect(func() -> void:
+		if app.under() == "board":
+			app.close()
+		else:
+			app.open("board"))
 	h.add_child(b)
 	return Kit.panel(h, Kit.MILK, 14, 7.0)
 

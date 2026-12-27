@@ -1,4 +1,5 @@
-# Builds the Android app and puts it under Releases, then tries it on a pretend phone.
+# Builds the Android app, lets four different pretend phones play it, and only
+# puts it under Releases when all of them got through.
 name: Test APK
 
 on:
@@ -12,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   GODOT: "4.8"
@@ -43,6 +44,7 @@ jobs:
           unzip -q -j templates.zip templates/android_release.apk templates/version.txt -d "$to"
           rm templates.zip
           godot --version
+          python3 "$GITHUB_WORKSPACE/.github/calm_template.py" "$to/android_release.apk"
 
       - name: Get the Android tools this Godot asks for
         run: |
@@ -77,29 +79,42 @@ jobs:
           mkdir -p build
           godot --headless --path . --export-release "Android" build/Fat_Cat_Chase.apk
           test -s build/Fat_Cat_Chase.apk
+          tools="$ANDROID_HOME/build-tools/36.1.0"
+          "$tools/apksigner" verify --verbose build/Fat_Cat_Chase.apk
+          "$tools/aapt2" dump xmltree --file AndroidManifest.xml build/Fat_Cat_Chase.apk | grep configChanges
+          # old pretend phones can't read what real phones read, so they get a build of their own
+          sed -i 's/x86_64=false/x86_64=true/; s/armeabi-v7a=true/armeabi-v7a=false/; s/arm64-v8a=true/arm64-v8a=false/' export_presets.cfg
+          godot --headless --path . --export-release "Android" build/Fat_Cat_Chase_pretend.apk
+          test -s build/Fat_Cat_Chase_pretend.apk
           ls -l build
-          "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --verbose build/Fat_Cat_Chase.apk
 
-      - name: Put it under Releases
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release delete test-build --yes --cleanup-tag || true
-          gh release create test-build build/Fat_Cat_Chase.apk --prerelease --target "$GITHUB_SHA" \
-            --title "Fat Cat Chase, test build" \
-            --notes "On an Android phone: tap **Fat_Cat_Chase.apk** below, then open it to install the game."
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app
+          path: build
+          retention-days: 7
 
   try:
-    name: Try it on a pretend phone
+    name: ${{ matrix.name }}
     needs: apk
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    permissions:
-      contents: read
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: "Ordinary phone, Android 14", id: ordinary, android: 34, app: Fat_Cat_Chase, size: 540x1200, density: 210}
+          - {name: "Old phone, Android 9", id: old, android: 28, app: Fat_Cat_Chase_pretend, size: 540x960, density: 210}
+          - {name: "Small phone, Android 12", id: small, android: 31, app: Fat_Cat_Chase_pretend, size: 480x800, density: 190}
+          - {name: "Tablet, Android 16", id: tablet, android: 36, app: Fat_Cat_Chase_pretend, size: 800x1280, density: 160}
     env:
-      PHONE: "system-images;android-34;google_apis;x86_64"
+      PHONE: "system-images;android-${{ matrix.android }};google_apis;x86_64"
     steps:
       - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: app
 
       - name: Start the phone
         run: |
@@ -114,7 +129,7 @@ jobs:
             -gpu swangle_indirect -memory 4096 -cores 4 > phone/emulator.txt 2>&1 &
           for i in $(seq 100); do
             sleep 3
-            [ "$(timeout 20 adb shell getprop sys.boot_completed 2> /dev/null)" = 1 ] && break
+            [ "$(timeout 20 adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ] && break
             kill -0 $! || break
           done
           tail -40 phone/emulator.txt
@@ -122,11 +137,7 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
 
       - name: Install the game and play it
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download test-build --pattern Fat_Cat_Chase.apk
-          python3 tests/phone.py Fat_Cat_Chase.apk phone
+        run: python3 tests/phone.py ${{ matrix.app }}.apk phone ${{ matrix.size }} ${{ matrix.density }}
 
       - name: Show small pictures in the log
         if: always()
@@ -138,5 +149,26 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: phone
+          name: phone-${{ matrix.id }}
           path: phone
+
+  publish:
+    name: Put it under Releases
+    needs: try
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: app
+
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete test-build --yes --cleanup-tag || true
+          gh release create test-build Fat_Cat_Chase.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Fat Cat Chase, test build" \
+            --notes "On an Android phone: tap **Fat_Cat_Chase.apk** below, then open it to install the game."

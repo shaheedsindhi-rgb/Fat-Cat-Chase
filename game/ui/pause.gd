@@ -9,6 +9,8 @@ func build() -> void:
 	var note := "%s points. %d caught, %d got away." % [D.comma(g.score), g.caught, g.escaped]
 	body.add_child(Kit.label(note, 18, Kit.SOFT, 1))
 	var extras: Array = []
+	if not g.endless and g.level.twist != "":
+		extras.append([D.TWISTS[g.level.twist].icon, D.TWISTS[g.level.twist].name])
 	for id: String in g.snacks:
 		extras.append([id, D.SNACKS[id].name])
 	for id: String in app.mods_now:

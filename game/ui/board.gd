@@ -28,7 +28,9 @@ func build() -> void:
 	list.add_child(_end())
 	var go := Kit.button("Play Midnight feast", "pri", 22) if Save.feast_open() else Kit.button("Finish 1-3 to play", "plain", 20)
 	go.pressed.connect(func() -> void:
-		if Save.feast_open():
+		if app.under() == "card":
+			app.close()                 # that is where we came from
+		elif Save.feast_open():
 			app.open("card", {"level": -1})
 		else:
 			app.go("title"))

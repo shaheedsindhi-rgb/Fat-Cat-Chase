@@ -99,6 +99,7 @@ func _ready() -> void:
 	home.gift_given.connect(_on_gift)
 	get_viewport().size_changed.connect(fit)
 	fit()
+	_log("kept: %d levels, %d treats, board %s" % [Save.cleared_count(), Save.treats, Board.names()])
 	Save.commit()
 	if with_intro:
 		var hello := Intro.new()
@@ -129,6 +130,7 @@ func fit() -> void:
 			var k := size.y / win.y
 			Kit.safe_top = clampf(safe.position.y * k, 0.0, 90.0)
 			Kit.safe_bottom = clampf((win.y - safe.end.y) * k, 0.0, 60.0)
+	_log("size: %.1f %.1f %.1f %.1f" % [size.x, size.y, Kit.safe_top, Kit.safe_bottom])
 	home.fit(size)
 	view.fit(size)
 	notes.ground = view.ground
@@ -220,6 +222,10 @@ func _arrange() -> void:
 
 func top() -> String:
 	return String(stack[-1].get_meta("id")) if not stack.is_empty() else ""
+
+## The screen below the top one.
+func under() -> String:
+	return String(stack[-2].get_meta("id")) if stack.size() > 1 else ""
 
 ## Between two scenes.
 func busy() -> bool:
@@ -421,15 +427,18 @@ func _process(dt: float) -> void:
 	elif g.phase == "done" and not _wiping:
 		_finish()
 
-## One line in the phone's own log for each screen, so tests/phone.py can follow.
+## A line in the phone's own log, so that tests/phone.py can follow.
+func _log(line: String) -> void:
+	if OS.has_feature("mobile"):
+		print(line)
+
 func _tell() -> void:
 	var now := top()
 	if now == "" and g != null:
 		now = "chase"
 	if now != _told and not _wiping:
 		_told = now
-		if OS.has_feature("mobile"):
-			print("screen: ", now)
+		_log("screen: " + now)
 
 func _feed_events() -> void:
 	var list := g.events
@@ -445,7 +454,10 @@ func _feed_events() -> void:
 				hud.release_all()
 				notes.hint("")
 				hud.nudge = ""
-			"jump": _jumps_seen += 1
+			"jump":
+				_jumps_seen += 1
+				if e.second:
+					Save.tips["double"] = 1
 			"catch":
 				if not Save.tips.has("run"):
 					Save.tips["run"] = 1
@@ -481,9 +493,14 @@ func _lessons() -> void:
 					break
 			if _jumps_seen >= 3:
 				Save.tips["jump"] = 1
+		elif not Save.tips.has("double") and g.stats.jumps > 1 and not g.cat.ground and g.cat.jumps == 1:
+			pad = "jump"
+			say = "Press JUMP again, in the air!"
 		elif hud.show_toy and g.stats.toy and not Save.tips.has("toy") and g.charge >= 1.0 and m != null and g.gap_to(m) < 420.0:
 			pad = "toy"
 			say = "Your toy is ready. Throw it!"
+		elif not Save.tips.has("high") and g.phase == "run" and m != null and m.high and m.act in ["aim", "windup", "charge"]:
+			say = "Stay down! Don't jump."
 		elif not Save.tips.has("high") and g.phase == "run":
 			for o in g.props:
 				var ahead := o.x - g.cat.x
@@ -549,6 +566,7 @@ func _finish() -> void:
 	Save.fat = clampf(r.fat + MEALS[r.tier], 0.05, 2.4)
 	Save.totals.heaviest = maxf(Save.totals.heaviest, D.kg_of(Save.fat))
 	Save.commit()
+	_log("chase over: %s %s, %d stars, %d points, %d of %d caught" % ["feast" if g.endless else g.level.id, "cleared" if r.cleared else "lost", r.stars, r.score, r.caught, r.total])
 	_change(func() -> void:
 		home.fat = r.fat
 		home.fat_goal = r.fat

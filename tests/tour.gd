@@ -536,3 +536,62 @@ func knocked() -> void:
 	app.go("title")
 	await wait(1.2)
 	await shot("k_title")
+
+## Every level that has something of its own, and the bosses' high attacks.
+func twists() -> void:
+	await boot()
+	rich(24)
+	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1, "high": 1})
+	for id: String in D.DEX:
+		Save.met[id] = 1
+	var bot := _bot(6.0, 0.9)
+	for lv in D.LEVEL_COUNT:
+		if D.level(lv).twist == "":
+			continue
+		await start(lv)
+		await wait(0.3)
+		await shot("t_%02d_%s_a" % [lv, D.level(lv).twist])
+		await play(bot, 6.5)
+		await shot("t_%02d_%s_b" % [lv, D.level(lv).twist])
+		app.quit_chase()
+		await wait(0.8)
+	for lv: int in [4, 9, 19, 24]:
+		await start(lv)
+		app.g.wave_no = app.g.waves.size() - 1
+		var watch := func() -> bool:
+			var m: RefCounted = app.g.target()
+			if m != null and m.boss and lv != 9:
+				m.high = true
+			if app.g.health < 6:
+				app.g.health = 6
+			if m != null and m.boss and m.hp > 4 and lv == 4:
+				m.hp = 4
+			if lv == 9:
+				return app.g.props.any(func(p: RefCounted) -> bool: return p.kind == "mound" and p.x > app.g.cat.x + 80.0)
+			return app.g.hazards.any(func(z: RefCounted) -> bool: return z.high and z.t > 0.12)
+		await play(bot, 40.0, watch)
+		await shot("t_boss%d" % lv)
+		app.quit_chase()
+		await wait(0.8)
+
+func mounds() -> void:
+	await boot()
+	rich(24)
+	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1, "high": 1})
+	await start(9)
+	await wait(2.0)
+	for i in 3:
+		app.g._molehill(app.g.cat.x + 160.0 + i * 90.0)
+	await wait(0.1)
+	await shot("m_mounds")
+	app.pause()
+	await wait(0.5)
+	await shot("m_pause")
+	app.quit_chase()
+	await wait(0.8)
+	await start(5)
+	await wait(2.0)
+	touch(app.hud._spot("jump"), true, 1)
+	touch(app.hud._spot("jump"), false, 1)
+	await wait(0.3)
+	await shot("m_double")
