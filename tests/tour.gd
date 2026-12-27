@@ -595,3 +595,25 @@ func mounds() -> void:
 	touch(app.hud._spot("jump"), false, 1)
 	await wait(0.3)
 	await shot("m_double")
+
+## What the cat says, below a camera and without one.
+func bubbles() -> void:
+	await boot()
+	rich(3)
+	Save.totals.plays = 5.0
+	Save.new_mice = ["snap", "chunk"]
+	know({"run": 1})
+	for top in [0.0, 53.0]:
+		for fat in [0.2, 1.8]:
+			Save.fat = fat
+			for away in [false, true]:
+				app.away = {"got": 1234.0, "time": 50000.0} if away else {}
+				app.go("title")
+				app.home.fat = fat
+				Kit.safe_top = top
+				app.stack[-1].queue_free()
+				app.stack.clear()
+				app.open("title")
+				await wait(1.6)
+				await shot("b_%d_%d_%s" % [top, fat * 10, "away" if away else "book"])
+	Kit.safe_top = 0.0

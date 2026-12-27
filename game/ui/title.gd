@@ -95,11 +95,16 @@ func _fill() -> void:
 	_col.add_child(bar)
 	_logo = Logo.new()
 	_logo.t = t
-	_logo.custom_minimum_size.y = clampf(app.size.y * 0.215, 130.0, 230.0)
+	# below a camera there is less room: the logo makes way for what the cat says
+	var note := _note()
+	var tall := clampf(app.size.y * 0.215, 130.0, 230.0)
+	if note != "":
+		tall = clampf(_ears() - _bubble_size(note).y - 20.0 - Kit.safe_top - 66.0, 130.0, tall)
+	_logo.custom_minimum_size.y = tall
 	_col.add_child(_logo)
 	_col.add_child(Kit.gap())
 
-	_say(_note())
+	_say(note)
 
 	var i := Save.next_level()
 	var lv := D.level(i)
@@ -164,14 +169,21 @@ func _say(text: String) -> void:
 	if text == "":
 		return
 	var l := Kit.label(text, 18, Kit.INK, 1, HORIZONTAL_ALIGNMENT_CENTER, true)
-	l.custom_minimum_size.x = minf(300.0, 26.0 + l.label_settings.font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x)
+	l.custom_minimum_size.x = _bubble_size(text).x - 24.0
 	_bubble = Bubble.new()
 	_bubble.add_child(l)
 	add_child(_bubble)
 	move_child(_bubble, 0)
-	# just above the ears, which are higher on a rounder cat
-	var ears: float = app.home.FLOOR.home * app.size.y - 148.0 - 26.0 * minf(1.0, Save.fat) - 12.0 * maxf(0.0, Save.fat - 1.0)
-	_bubble.foot = Vector2(app.size.x * 0.5, ears)
+	_bubble.foot = Vector2(app.size.x * 0.5, _ears())
+
+## Just above the ears, which are higher on a rounder cat.
+func _ears() -> float:
+	return app.home.FLOOR.home * app.size.y - 148.0 - 26.0 * minf(1.0, Save.fat) - 12.0 * maxf(0.0, Save.fat - 1.0)
+
+## Two lines are easier to read than three.
+func _bubble_size(text: String) -> Vector2:
+	var wide := minf(minf(app.size.x - 70.0, 370.0), 26.0 + Art.text_bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x)
+	return Vector2(wide + 24.0, Art.text_bold.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, wide, 18).y + 24.0)
 
 class Bubble extends PanelContainer:
 	var foot := Vector2.ZERO
@@ -203,7 +215,7 @@ func _note() -> String:
 	if not app.away.is_empty():
 		var a: Dictionary = app.away
 		if a.time > D.AWAY_CAP:
-			return "Your helpers earned %s treats while you were away. After 2 hours they got bored." % D.fmt(a.got)
+			return "Your helpers earned %s treats. After 2 hours they got bored." % D.fmt(a.got)
 		return "While you were away (%s) your helpers earned %s treats." % [D.fmt_time(a.time), D.fmt(a.got)]
 	if Save.totals.plays < 1.0:
 		return "There are rats in the kitchen."
