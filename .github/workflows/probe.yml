@@ -39,4 +39,10 @@ jobs:
         run: |
           curl -fsSL --retry 3 -o app.apk https://github.com/shaheedsindhi-rgb/Fat-Cat-Chase/releases/download/test-build/Fat_Cat_Chase.apk
           ls -l app.apk
-          python3 first.py ${{ matrix.mode }} app.apk
+          python3 calm_template.py app.apk
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$tools/zipalign" -P 16 -f 4 app.apk calm.apk
+          keytool -genkeypair -keyalg RSA -keysize 2048 -validity 9999 -storetype PKCS12 -alias test -storepass android -keypass android -dname "CN=Test" -keystore test.keystore
+          "$tools/apksigner" sign --ks test.keystore --ks-pass pass:android calm.apk
+          "$tools/aapt2" dump xmltree --file AndroidManifest.xml calm.apk | grep configChanges
+          python3 first.py ${{ matrix.mode }} calm.apk
