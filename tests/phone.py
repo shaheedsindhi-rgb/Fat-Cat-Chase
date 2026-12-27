@@ -101,6 +101,12 @@ def start():
     shell("timeout 40 am start -W -n $(cmd package resolve-activity --brief -c android.intent.category.LAUNCHER %s | tail -1)" % APP)
 
 
+def tap_the_icon():
+    """What the home screen does. Not quite the same as start(), which is like "Open" after installing."""
+    shell("timeout 40 am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 "
+          "-n $(cmd package resolve-activity --brief -c android.intent.category.LAUNCHER %s | tail -1)" % APP)
+
+
 def key(name):
     shell("input keyevent KEYCODE_" + name)
 
@@ -379,10 +385,12 @@ time.sleep(2)
 key("HOME")
 time.sleep(4)
 picture("home_screen")
-start()
+tap_the_icon()
 time.sleep(4)
 picture("came_back")
-pid = same(pid, "after going away and coming back")
+pid = same(pid, "after going away and coming back with the icon")
+if not in_front():
+    problem("tapping the icon doesn't bring the game back")
 say("memory:", shell("dumpsys meminfo %s | grep -E 'TOTAL'" % APP))
 
 # ---------------- swiped away, then opened again: nothing is lost ----------------

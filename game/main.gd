@@ -54,6 +54,7 @@ var _jumps_seen := 0
 var _ducked := 0
 var _pet_note := 0.0
 var _left := false
+var _back_t := 0.0             ## counts down after the back button
 var _told := ""
 
 
@@ -385,6 +386,7 @@ func _on_toy() -> void:
 		hud.refuse_toy()
 
 func _process(dt: float) -> void:
+	_back_t = maxf(0.0, _back_t - dt)
 	_idle(minf(dt, 1.0))
 	_tell()
 	dt = minf(dt, 0.1)
@@ -686,7 +688,10 @@ func leave() -> void:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			_back()
+			# Android 16 tells us twice about one press of the back button
+			if _back_t <= 0.0:
+				_back()
+			_back_t = 0.35
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 			if is_node_ready() and not _left:
 				_left = true

@@ -1,4 +1,4 @@
-"""Changes two things in Godot's Android template before the app is built.
+"""Changes three things in Godot's Android template before the app is built.
 
     python3 .github/android_template.py android_release.apk 150c26
 
@@ -8,7 +8,12 @@ The template is ready-made, so the export settings can't reach these:
    is open that the places of its files have changed, and starts it again on
    the spot. Godot doesn't survive that: the game just closes. An app can say
    that it doesn't need the restart (configChanges, assetsPaths).
-2. The start screen of the phone itself is white, or black at night. Here it
+2. On Android 11 and older, tapping the icon could open a second copy of a
+   game that was already running, and then both closed. That happened to
+   everybody who first opened it with the "Open" button after installing. The
+   template asks for "singleInstancePerTask", which those phones don't know;
+   "singleTask" does the same and every phone knows it (launchMode).
+3. The start screen of the phone itself is white, or black at night. Here it
    gets the colour of the game's own first picture, so nothing flashes.
 """
 import struct
@@ -17,6 +22,8 @@ import zipfile
 
 CONFIG_CHANGES = 0x0101001F
 ASSETS_PATHS = 0x80000000
+LAUNCH_MODE = 0x0101001D
+SINGLE_TASK, SINGLE_INSTANCE_PER_TASK = 2, 4
 SPLASH_BACKGROUND = 0x0101062C              # android:windowSplashScreenBackground
 REFERENCE, ATTRIBUTE, COLOR = 0x01, 0x02, 0x1C
 
@@ -29,11 +36,11 @@ def chunks(data, at, end):
 
 
 def patch_manifest(data):
-    """Returns the manifest with the switch on, and how often it was set."""
+    """Returns the manifest with both switches set, and which ones were found."""
     data = bytearray(data)
     kind, head, size = struct.unpack_from("<HHI", data, 0)
     assert kind == 0x0003 and size == len(data), "this is no Android manifest"
-    ids, done = [], 0
+    ids, done = [], set()
     for kind, head, size, at in chunks(data, head, len(data)):
         if kind == 0x0180:                                  # the numbers that belong to the names
             ids = struct.unpack_from("<%dI" % ((size - head) // 4), data, at + head)
@@ -42,11 +49,16 @@ def patch_manifest(data):
             for i in range(count):
                 a = at + head + start + i * step
                 name = struct.unpack_from("<I", data, a + 4)[0]
-                if name < len(ids) and ids[name] == CONFIG_CHANGES:
-                    value = struct.unpack_from("<I", data, a + 16)[0]
+                what = ids[name] if name < len(ids) else 0
+                value = struct.unpack_from("<I", data, a + 16)[0]
+                if what == CONFIG_CHANGES:
                     struct.pack_into("<I", data, a + 16, value | ASSETS_PATHS)
                     print("configChanges %08x -> %08x" % (value, value | ASSETS_PATHS))
-                    done += 1
+                    done.add("the restart")
+                elif what == LAUNCH_MODE and value == SINGLE_INSTANCE_PER_TASK:
+                    struct.pack_into("<I", data, a + 16, SINGLE_TASK)
+                    print("launchMode %d -> %d" % (value, SINGLE_TASK))
+                    done.add("the second copy")
     return bytes(data), done
 
 
@@ -116,14 +128,16 @@ if __name__ == "__main__":
     apk, colour = sys.argv[1], int(sys.argv[2], 16)
     with zipfile.ZipFile(apk) as z:
         files = [(i, z.read(i)) for i in z.infolist()]
-    done = {}
+    done = set()
     with zipfile.ZipFile(apk, "w") as z:
         for info, data in files:
             if info.filename == "AndroidManifest.xml":
-                data, done["the restart"] = patch_manifest(data)
+                data, found = patch_manifest(data)
+                done |= found
             elif info.filename == "resources.arsc":
-                data, done["the start screen"] = patch_colours(data, colour)
+                data, found = patch_colours(data, colour)
+                done |= {"the start screen"} if found else set()
             z.writestr(info, data, info.compress_type)
-    missing = [k for k in ("the restart", "the start screen") if not done.get(k)]
+    missing = {"the restart", "the second copy", "the start screen"} - done
     if missing:
-        sys.exit("this template is different: nothing found for " + " and ".join(missing))
+        sys.exit("this template is different: nothing found for " + " and ".join(sorted(missing)))

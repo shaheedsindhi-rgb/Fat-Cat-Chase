@@ -81,7 +81,7 @@ jobs:
           test -s build/Fat_Cat_Chase.apk
           tools="$ANDROID_HOME/build-tools/36.1.0"
           "$tools/apksigner" verify --verbose build/Fat_Cat_Chase.apk
-          "$tools/aapt2" dump xmltree --file AndroidManifest.xml build/Fat_Cat_Chase.apk | grep configChanges
+          "$tools/aapt2" dump xmltree --file AndroidManifest.xml build/Fat_Cat_Chase.apk | grep -E "configChanges|launchMode"
           # old pretend phones can't read what real phones read, so they get a build of their own
           sed -i 's/x86_64=false/x86_64=true/; s/armeabi-v7a=true/armeabi-v7a=false/; s/arm64-v8a=true/arm64-v8a=false/' export_presets.cfg
           godot --headless --path . --export-release "Android" build/Fat_Cat_Chase_pretend.apk
