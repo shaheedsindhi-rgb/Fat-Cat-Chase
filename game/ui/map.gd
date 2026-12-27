@@ -85,7 +85,7 @@ func _feast() -> Control:
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(Kit.label("Midnight feast", 20, Kit.BUTTER, 2))
-	v.add_child(Kit.label("Endless mice through every world." if Save.feast_best < 1 else "Best so far: %d caught" % Save.feast_best, 16, Color.WHITE, 1, HORIZONTAL_ALIGNMENT_LEFT, true))
+	v.add_child(Kit.label("Endless mode, through every world.", 16, Color.WHITE, 1, HORIZONTAL_ALIGNMENT_LEFT, true))
 	h.add_child(v)
 	b.body.add_child(h)
 	b.pressed.connect(func() -> void: app.open("card", {"level": -1}))

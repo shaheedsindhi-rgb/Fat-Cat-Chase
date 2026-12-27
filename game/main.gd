@@ -12,12 +12,13 @@ const Notes = preload("res://game/notes.gd")
 const Screen = preload("res://game/ui/screen.gd")
 const Story = preload("res://game/story.gd")
 const Intro = preload("res://game/intro.gd")
+const Board = preload("res://game/board.gd")
 const SCREENS := {
 	"title": preload("res://game/ui/title.gd"), "map": preload("res://game/ui/map.gd"), "card": preload("res://game/ui/card.gd"),
 	"shop": preload("res://game/ui/shop.gd"), "wardrobe": preload("res://game/ui/wardrobe.gd"), "book": preload("res://game/ui/book.gd"),
 	"settings": preload("res://game/ui/settings.gd"), "confirm": preload("res://game/ui/confirm.gd"), "pause": preload("res://game/ui/pause.gd"),
 	"snack": preload("res://game/ui/snack.gd"), "result": preload("res://game/ui/result.gd"),
-	"story": preload("res://game/ui/story.gd")}
+	"story": preload("res://game/ui/story.gd"), "board": preload("res://game/ui/board.gd"), "name": preload("res://game/ui/name.gd")}
 const STEP := 1.0 / 60.0
 const HOLD_RATE := 5.2         ## taps a second while a finger rests on the screen
 const PET_LIMIT := 40
@@ -50,6 +51,7 @@ var _hold_t := 0.0
 var _save_t := 0.0
 var _whole := 0.0
 var _jumps_seen := 0
+var _ducked := 0
 var _pet_note := 0.0
 var _left := false
 var _told := ""
@@ -93,6 +95,7 @@ func _ready() -> void:
 	hud.slam_tap.connect(_on_slam)
 	hud.toy_tap.connect(_on_toy)
 	hud.pause_tap.connect(pause)
+	hud.passed.connect(_on_passed)
 	home.gift_given.connect(_on_gift)
 	get_viewport().size_changed.connect(fit)
 	fit()
@@ -277,8 +280,7 @@ func _begin(level: int, mods: Array) -> void:
 	# a big dinner still shows a little the next day
 	stats.fat_start = maxf(stats.fat_start, minf(0.34, Save.fat * 0.25))
 	if level >= 0:
-		# each failed try slows the mice a touch, so nobody stays stuck
-		stats.mouse *= 1.0 - 0.05 * mini(4, Save.fails.get(level, 0))
+		D.go_easy(stats, Save.fails.get(level, 0))
 	g = Chase.new(level, stats, Save.toy, Save.toys.get(Save.toy, 1), randi())
 	paused = false
 	ramp = 1.0
@@ -294,7 +296,25 @@ func _begin(level: int, mods: Array) -> void:
 	notes.wipe()
 	Sound.music(D.WORLDS[g.world].id)
 	view.shout("MIDNIGHT FEAST" if g.endless else String(g.level.name).to_upper(), 30.0, Color.WHITE, 1.6)
+	if not g.endless and g.level.twist != "":
+		view.shout(String(D.TWISTS[g.level.twist].name).to_upper() + "!", 27.0, Kit.BUTTER, 1.9)
 	view.update(0.0, false)
+
+## Somebody on the leaderboard has just been beaten.
+func _on_passed(who: Dictionary, left: int) -> void:
+	if left == 0:
+		view.shout("FIRST PLACE!", 38.0, Kit.BUTTER, 1.8)
+	elif who.me:
+		view.shout("NEW BEST!", 34.0, Kit.BUTTER, 1.5)
+	else:
+		var text: String = "%s BEATEN!" % String(who.name).to_upper()
+		for ch in text:
+			if not Art.chonk.has_char(ch.unicode_at(0)):
+				text = "ONE PLACE UP!"       # a name the fat letters can't spell
+				break
+		view.shout(text, 27.0, Kit.BUTTER, 1.4)
+	Sound.play("star%d" % (3 if left < 3 else 2))
+	Save.buzz(30)
 
 func pause() -> void:
 	if g == null or paused or g.phase == "done" or g.phase == "snack" or _wiping:
@@ -453,7 +473,7 @@ func _lessons() -> void:
 		elif hud.show_jump and not Save.tips.has("jump") and g.phase == "run":
 			for o in g.props:
 				var ahead := o.x - g.cat.x
-				if o.state == "ok" and ahead > 0.0 and ahead < 330.0 and g.cat.ground:
+				if o.state == "ok" and o.type != "high" and ahead > 0.0 and ahead < 330.0 and g.cat.ground:
 					pad = "jump"
 					say = "Tap JUMP to clear it!"
 					if ahead < 210.0:
@@ -464,6 +484,16 @@ func _lessons() -> void:
 		elif hud.show_toy and g.stats.toy and not Save.tips.has("toy") and g.charge >= 1.0 and m != null and g.gap_to(m) < 420.0:
 			pad = "toy"
 			say = "Your toy is ready. Throw it!"
+		elif not Save.tips.has("high") and g.phase == "run":
+			for o in g.props:
+				var ahead := o.x - g.cat.x
+				if o.type == "high" and o.state == "ok" and ahead > -20.0 and ahead < 380.0:
+					say = "Stay down! Don't jump."
+					if ahead < 30.0:
+						_ducked += 1
+						if _ducked > 45:
+							Save.tips["high"] = 1
+					break
 	if g.zooming():
 		Save.tips["zoom"] = 1
 	hud.nudge = pad
@@ -483,11 +513,17 @@ func _finish() -> void:
 	var feast_before := Save.feast_open()
 	if g.endless:
 		Save.feast_runs += 1
-		r.best = r.caught > Save.feast_best
 		Save.feast_best = maxi(Save.feast_best, r.caught)
+		r.was = Board.best_of(Save.player)
+		r.place = Board.place(r.score, Save.player)
+		r.entry = Board.add(Save.player, {"score": r.score, "waves": r.waves, "caught": r.caught, "combo": r.combo}) if Save.player != "" else {}
+		r.best = r.score > r.was and Save.player != ""
 	elif r.cleared:
 		r.first = Save.stars_of(level_i) == 0
+		r.was = Save.scores.get(level_i, 0)
+		r.best = r.score > r.was and r.was > 0
 		Save.stars[level_i] = maxi(Save.stars_of(level_i), r.stars)
+		Save.scores[level_i] = maxi(r.was, r.score)
 		Save.fails.erase(level_i)
 		if r.boss:
 			for id: String in D.WARDROBE.hat.items:

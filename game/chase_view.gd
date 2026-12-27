@@ -18,7 +18,9 @@ const SHARDS := {
 	"flowerpot": [Color("d9743f"), Color("ff7fa8"), Color("62c46d")], "gnome": [Color("e8433c"), Color("3a7fd0"), Color("fffdf7")],
 	"can": [Color("3ab8a4"), Color("ffd24a")], "chimney": [Color("c25a4a"), Color("8a3a35")], "vent": [Color("8d9ab8"), Color("c3cee2")],
 	"crate": [Color("d9a35c"), Color("94612d")], "barrel": [Color("e0a52e"), Color("a8e05f")], "pipe": [Color("5b8f8a"), Color("8fc4ba")],
-	"cheeserock": [Color("ffd24a"), Color("e09f2c")], "dish": [Color("eef3f9"), Color("ff6a55")]}
+	"cheeserock": [Color("ffd24a"), Color("e09f2c")], "dish": [Color("eef3f9"), Color("ff6a55")],
+	"pan": [Color("565a72"), Color("7f86a3")], "hive": [Color("f0b53d"), Color("e0a02e"), Color("b97a1c")], "tyre": [Color("4a4560"), Color("a8e05f")],
+	"ufo": [Color("c3cede"), Color("a9f0e4"), Color("8ddc6f")], "wash": [Color("ff8f7a"), Color("fff3dc")]}
 const SHADE := Color(0.12, 0.055, 0.2, 0.28)
 
 
@@ -60,6 +62,8 @@ var zoom := 1.0
 var focus := 117.0
 var shake := 0.0
 var flash := 0.0
+var pain := 0.0                    ## red at the edges after a hit
+var ko := 0.0                      ## how far the cat has keeled over
 var fade := 0.0
 var cone := 0.0
 var bolt_t := 0.0
@@ -88,6 +92,8 @@ var blink := 2.0
 var mood := "calm"
 var mood_t := 0.0
 var trail_t := 0.0
+var wag := 0.0
+var spin := 0.0
 var last_v := 0.0
 var trail: Array[Vector2] = []     ## recent jump heights, so kittens can copy them
 
@@ -140,6 +146,8 @@ func start(game: Chase, p_look: Dictionary, helpers: Dictionary) -> void:
 	zoom = 1.0
 	shake = 0.0
 	flash = 0.0
+	pain = 0.0
+	ko = 0.0
 	fade = 0.0
 	cone = 0.0
 	cuke_t = -1.0
@@ -354,7 +362,10 @@ func on(e: Dictionary) -> void:
 			burst("star", nose - 10.0, c.h + 50.0, 6, 180.0, 7.0, [GOLD])
 			dust(c.x, 0.0, 7)
 			say({"trap": "SNAP!", "slip": "WHOOPS"}.get(e.kind, "BONK!"), c.x + 30.0, 118.0, 24.0, Color("ff8f7a"))
-			if e.what != null and e.what.state == "knocked":
+			pain = 0.45
+			if e.what != null and e.what.type == "high":
+				e.what.fly = t                    # starts it swinging
+			elif e.what != null and e.what.state == "knocked":
 				e.what.vx = c.ve * 0.5 + 120.0
 				e.what.fly = 260.0
 				e.what.tumbling = true
@@ -375,8 +386,12 @@ func on(e: Dictionary) -> void:
 			var own: bool = not e.has("by")
 			if own:
 				jolt(5.0)
-				say("+" + D.fmt(e.got), e.p.x, 90.0, 17.0, GOLD)
-			burst("shard", e.p.x, e.p.tall * 0.5, 11, 260.0, 8.0, SHARDS.get(e.p.kind, [Color.WHITE]), 620.0, 0.7, c.ve * 0.5 if own else 0.0)
+				say("+" + D.fmt(e.got), e.p.x, maxf(90.0, e.p.h + 20.0), 17.0, GOLD)
+			if e.p.kind == "bat":
+				# nobody hurts a bat: it is gone in a puff
+				burst("smoke", e.p.x, e.p.h + e.p.tall * 0.5, 9, 120.0, 13.0, [Color("7a62b8"), Color("5b4690")], -40.0, 0.6, c.ve * 0.4 if own else 0.0)
+			else:
+				burst("shard", e.p.x, e.p.h + e.p.tall * 0.5, 11, 260.0, 8.0, SHARDS.get(e.p.kind, [Color.WHITE]), 620.0, 0.7, c.ve * 0.5 if own else 0.0)
 		"treat":
 			Sound.play_treat()
 			bit("spark", e.p.x, e.p.h, 0.3, 10.0, Color.WHITE, 0.0, 50.0)
@@ -386,8 +401,16 @@ func on(e: Dictionary) -> void:
 			burst("leaf", c.x + 30.0, 60.0, 8, 150.0, 9.0, [Color("5cc36a"), Color("8fdc85")], 120.0, 1.0)
 		"milk":
 			Sound.play("milk")
-			say("+1 LIFE", c.x + 30.0, 124.0, 21.0, PINK)
+			say("+1 HEART", c.x + 30.0, 124.0, 21.0, PINK)
 			burst("heart", c.x + 30.0, 60.0, 6, 90.0, 8.0, [Color("ff4d63")], -60.0, 1.0)
+		"double":
+			Sound.play("star3")
+			shout("DOUBLE POINTS!", 30.0, GOLD, 1.1)
+			burst("spark", c.x + 30.0, 60.0, 12, 220.0, 8.0, [GOLD, Color.WHITE], 0.0, 0.6)
+			Save.buzz(25)
+		"combo":
+			if e.to < e.from and e.from >= 3:
+				Sound.play("nope")
 		"charged", "caughtfish": Sound.play("charged")
 		"notoy": Sound.play("notoy")
 		"toy":
@@ -473,6 +496,7 @@ func on(e: Dictionary) -> void:
 			if e.m.type != "gold":
 				feel("sad", 1.3)
 				Save.buzz(60)
+				pain = 0.6
 			shout("GOLDIE GOT AWAY" if e.m.type == "gold" else "IT GOT AWAY", 25.0, Color("ffb3a6"), 1.2)
 			hole_x = e.m.hole
 			hole_t = 0.0
@@ -492,9 +516,18 @@ func on(e: Dictionary) -> void:
 				bit("confetti", c.x + randf_range(-105.0, 315.0), randf_range(330.0, 510.0), 2.0, 6.0, [Color("ff5f4c"), GOLD, Color("38c6c0"), PINK, Color.WHITE][i % 5], c.ve * 0.5 + randf_range(-60.0, 60.0), randf_range(-130.0, -40.0), 60.0, randf_range(-6.0, 6.0))
 		"lost":
 			Sound.play("lost")
-			feel("sad", 9.0)
-			shout("THE BOSS ESCAPED" if e.boss else "OUT OF LIVES", 30.0, Color("ffb3a6"), 2.0)
-		"world": fade = 1.0
+			feel("dizzy" if e.why == "hurt" else "sad", 9.0)
+			shout("THE BOSS ESCAPED" if e.why == "boss" else "OUT OF HEARTS", 30.0, Color("ffb3a6"), 2.0)
+			if e.why == "hurt":
+				jolt(12.0)
+				Save.buzz(120)
+		"world":
+			fade = 1.0
+			shout(String(D.WORLDS[e.w].name).to_upper(), 31.0, Color.WHITE, 1.7)
+			# the last boss is done for a long while: let go of its pictures
+			for i in Chase.FEAST_BOSSES.size():
+				if i != e.w:
+					Art.drop("mice/" + String(Chase.FEAST_BOSSES[i]))
 		"snack":
 			Sound.play("snack")
 			if e.id == "idol":
@@ -512,14 +545,14 @@ func _on_catch(e: Dictionary, c: Chase.Cat, gold: Color) -> void:
 	for i in (14 if m.boss else (12 if m.type == "gold" else 4)):
 		bit("treat", m.x, m.h + 24.0, 0.9, 8.0, Color.WHITE, randf_range(-66.0, 154.0), randf_range(190.0, 390.0), 700.0, 8.0)
 	dust(m.x, 4.0, 8)
-	say("+" + D.fmt(e.got), m.x - 10.0, m.h + 70.0, 36.0 if m.boss else 25.0, gold, 1.1)
+	say("+" + D.comma(e.points), m.x - 10.0, m.h + 70.0, 36.0 if m.boss else 25.0, gold, 1.1)
 	if m.boss:
 		shout("BOSS DOWN!", 40.0, Color("ff9db0"), 1.5)
 		flash = 0.22
 	elif e.air:
 		shout("AIR POUNCE!", 30.0, Color("8fe3ff"), 0.85)
-	elif e.streak >= 3:
-		shout("%d IN A ROW" % e.streak, 25.0, Color.WHITE, 0.85)
+	elif e.quick:
+		shout("QUICK!", 30.0, Color("b9f27c"), 0.85)
 	else:
 		shout(["CHOMP!", "GULP!", "GOTCHA!", "NOM!"][randi() % 4], 25.0, Color.WHITE, 0.85)
 
@@ -537,7 +570,11 @@ func update(dt: float, moving: bool) -> void:
 		fade = maxf(0.0, fade - dt * 1.2)
 	var run := clampf((c.ve - 50.0) / 270.0, 0.0, 1.0)
 	if moving and c.ve > 12.0:
-		phase += clampf(c.ve * 0.0092, 0.4, 4.6) * dt
+		# a paw on the floor moves back exactly as fast as the floor does
+		var reach := (9.0 + 15.0 * run) * (1.0 - 0.25 * minf(1.0, fat))
+		phase += clampf(c.ve * 0.23 / reach, 0.4, 5.0) * dt
+	wag += lerpf(2.4, 13.0, run) * dt
+	spin += (2.75 + 4.25 * run) * dt
 
 	# springs: belly, squash, and the way a meal makes the cat swell
 	var acc := clampf((c.ve - last_v) / maxf(dt, 0.004), -2600.0, 2600.0)
@@ -570,6 +607,8 @@ func update(dt: float, moving: bool) -> void:
 	var want := 0.9 if c.ve > 420.0 else 1.0
 	if m != null:
 		want = clampf(w * 0.97 / (_focus() + g.front() + maxf(120.0, gap) + 62.0 * m.scale), 0.78, 1.1)
+	# the faster it goes, the further ahead you see
+	want = minf(want, lerpf(1.1, 0.8, clampf((c.ve - 190.0) / 260.0, 0.0, 1.0)))
 	if g.phase == "ready":
 		want = 1.12
 	zoom = _to(zoom, want, 2.6, dt)
@@ -577,6 +616,8 @@ func update(dt: float, moving: bool) -> void:
 	cam = c.x
 	shake = maxf(0.0, shake - dt * 34.0)
 	flash = maxf(0.0, flash - dt)
+	pain = maxf(0.0, pain - dt)
+	ko = move_toward(ko, 1.0, dt * 2.9) if g.phase == "lost" and g.lost_by == "hurt" and c.ground else ko
 	cone = maxf(0.0, cone - dt)
 	bolt_t = maxf(0.0, bolt_t - dt)
 	if dot != null and (dot.dead or dot.daze <= 0.0):
@@ -657,7 +698,7 @@ func _pose_mice(dt: float, moving: bool) -> void:
 			poses[m.id] = v
 		var gap := g.gap_to(m)
 		if moving and absf(m.v) > 14.0:
-			v.phase += clampf(absf(m.v) * 0.0135 / sqrt(m.scale), 0.3, 5.4) * dt
+			v.phase += clampf(absf(m.v) / (46.0 * m.scale), 0.4, 6.2) * dt
 		v.panic = _to(v.panic, 1.0 if gap < 150.0 and not m.boss else 0.0, 7.0, dt)
 		v.sees = _to(v.sees, 1.0 if gap < 330.0 else 0.0, 6.0, dt)
 	if poses.size() > 40:
@@ -754,17 +795,90 @@ func _paint_world(ci: CanvasItem) -> void:
 
 func _paint_prop(p: Pen, o: Chase.Thing) -> void:
 	var x := _x(o.x + o.slide)
+	if o.type == "high":
+		_paint_high(p, o, x)
+		return
 	if o.type == "solid":
 		p.oval(x, 2.0, o.w * 0.62, 5.0, Color(SHADE, 0.25))
-	var n := 0
-	if o.kind in ["flowerpot", "vent", "barrel", "slime", "dish"]:
-		n = int(fposmod(t * {"flowerpot": 0.5, "vent": 1.2, "barrel": 0.4, "slime": 0.5, "dish": 0.25}[o.kind] + o.id * 0.3, 1.0) * 4.0) % 4
-	p.img_at(Art.things, "prop_%s_%d" % [o.kind, n], x, -o.off, 1.0, o.turn)
+	p.push()
+	p.move(x, -o.off)
+	p.turn(o.turn)
+	paint_kind(p, o.kind, t + o.id * 0.7)
+	p.pop()
+
+## Hangs from a rope that goes up and out of sight, and swings when bumped.
+func _paint_high(p: Pen, o: Chase.Thing, x: float) -> void:
+	p.oval(x, 3.0, o.w * 0.5, 4.0, Color(SHADE, 0.2))
+	var hit := t - o.fly if o.state != "ok" else 9.0
+	var swing := sin(t * 1.5 + o.id) * 0.012 + sin(hit * 8.0) * 0.16 * exp(-hit * 1.7)
+	p.push()
+	p.move(x, -430.0)
+	p.turn(swing)
+	p.move(0.0, 430.0 - o.h)
+	if o.kind != "ufo":
+		var rope: Color = {"pan": Color("d9a35c"), "tyre": Color("9fb0c4"), "bat": Color("6b5f8a"), "wash": Color("d9cbb4")}.get(o.kind, Color("8a6233"))
+		p.stroke(PackedVector2Array([Vector2(0.0, -o.tall + 4.0), Vector2(0.0, -900.0)]), 7.0, D.INK)
+		p.stroke(PackedVector2Array([Vector2(0.0, -o.tall + 4.0), Vector2(0.0, -900.0)]), 3.0, rope)
+	else:
+		p.move(0.0, sin(t * 2.2 + o.id) * 4.0)
+	paint_kind(p, o.kind, t + o.id * 0.7)
+	if o.state == "ok" and o.x - g.cat.x < 330.0 and o.x > g.cat.x - 10.0:
+		# blue means: stay down
+		p.img_at(Art.things, "warn_high", 0.0, 24.0, 0.85 + 0.12 * sin(t * 14.0))
+	p.pop()
+
+## An obstacle with its base at the pen, with whatever moves on it.
+static func paint_kind(p: Pen, kind: String, t_: float) -> void:
+	var s := Art.things
+	match kind:
+		"flowerpot":
+			p.img_at(s, "part_flowerpot", 0.0, -26.0, 1.0, sin(t_ * 3.0) * 0.07)
+			p.img(s, "prop_flowerpot_0")
+		"dish":
+			p.img(s, "prop_dish_0")
+			p.img_at(s, "part_dish_%d" % (1 if fposmod(t_, 1.05) < 0.5 else 0), 0.0, -30.0, 1.0, -0.35 + sin(t_ * 1.4) * 0.14)
+		"slime":
+			p.size(1.0 + 0.025 * sin(t_ * 3.0), 1.0 - 0.09 * sin(t_ * 3.0))
+			p.img(s, "prop_slime_0")
+		"vent": p.img(s, s.loop("prop_vent", t_ * 1.114))
+		"barrel": p.img(s, s.loop("prop_barrel", t_ * 0.32))
+		"hive":
+			p.img(s, "prop_hive_0")
+			for i in 3:
+				# bees, round and round
+				var a := t_ * (3.1 + i * 0.7) + i * 2.1
+				var at := Vector2(cos(a) * (33.0 + i * 5.0), -28.0 + sin(a * 1.7) * 20.0)
+				p.oval(at.x - 1.0, at.y - 4.4 - absf(sin(t_ * 40.0)) * 1.4, 3.2, 2.6, Color(1, 1, 1, 0.8))
+				p.oval(at.x, at.y, 5.4, 4.2, D.INK)
+				p.oval(at.x, at.y, 3.6, 2.6, Color("ffd84d"))
+		"wash":
+			# flaps a little, from the pegs down
+			p.move(0.0, -70.0)
+			p.turn(sin(t_ * 2.7) * 0.05)
+			p.size(1.0, 1.0 + 0.03 * sin(t_ * 5.3))
+			p.move(0.0, 70.0)
+			p.img(s, "prop_wash_0")
+		"ufo":
+			p.img(s, "prop_ufo_0")
+			for i in 4:
+				p.oval(-21.0 + i * 14.0, -10.5 + absf(i - 1.5) * -0.8, 2.8, 2.3, Color("ffe14d") if int(t_ * 5.0) % 4 == i else Color("6b7b93"))
+		_: p.img(s, "prop_%s_0" % kind)
 
 func _paint_pickup(p: Pen, o: Chase.Thing) -> void:
 	var x := _x(o.x)
 	match o.kind:
 		"treat": p.img_at(Art.things, "treat", x, -o.h + sin(o.t * 4.0 + o.x * 0.02) * 3.0, 1.0, -0.15 + sin(o.t * 3.0 + o.x * 0.02) * 0.15)
+		"double":
+			var up := -o.h + sin(o.t * 3.0) * 5.0
+			p.img_at(Art.bits, "glow", x, up, 0.62 + 0.06 * sin(o.t * 6.0), 0.0, Color(1.0, 0.85, 0.3, 0.7))
+			p.push()
+			p.move(x, up)
+			p.size(1.0 + 0.05 * sin(o.t * 5.0), 1.0)
+			p.oval(0.0, 0.0, 22.0, 22.0, D.INK)
+			p.oval(0.0, 0.0, 19.0, 19.0, Color("ffcb3d"))
+			p.oval(0.0, 0.0, 15.0, 15.0, Color("ffe37a"))
+			p.word("x2", 0.0, 7.5, 15.0, Color("ff5135"), false, 0.16)
+			p.pop()
 		_:
 			var y := -o.h + sin(o.t * 3.0) * 4.0
 			p.oval(x, y, 25.0, 25.0, Color(0.79, 1.0, 0.6, 0.35 + 0.15 * sin(o.t * 6.0)) if o.kind == "catnip" else Color(1, 1, 1, 0.4))
@@ -784,7 +898,7 @@ func _paint_hazard(p: Pen, z: Chase.Thing) -> void:
 			p.push()
 			p.move(x, 0.0)
 			p.size(-1.1, 1.1)
-			p.img(Art.sheet("mice/guard"), "run_%d" % (int(fposmod(z.t * 2.6 + z.id * 0.2, 1.0) * 8.0) % 8))
+			p.img(Art.sheet("mice/guard"), Art.sheet("mice/guard").loop("run", z.t * 2.6 + z.id * 0.2))
 			p.pop()
 		"rocket":
 			p.push()
@@ -818,6 +932,8 @@ func _paint_cat(p: Pen) -> void:
 	o.t = t
 	o.run = clampf((c.ve - 50.0) / 270.0, 0.0, 1.0)
 	o.phase = phase
+	o.wag = wag
+	o.spin = spin
 	o.air = air
 	o.rise = clampf(c.vh / 700.0, -1.0, 1.0)
 	o.tilt = tilt
@@ -841,12 +957,16 @@ func _paint_cat(p: Pen) -> void:
 		o.mood = mood
 	elif gap < 300.0:
 		o.mood = "focus"
+	if ko > 0.01:
+		o.run = 0.0
+		o.mood = "dizzy"
+		o.phase = 0.2 + 0.05 * sin(t * 9.0)      # paws in the air, still twitching
 	var s := 1.0 - minf(0.5, c.h / 420.0)
 	# darker in the air, so you can see where it will land
 	p.oval(x + 6.0, 3.0, (42.0 + 16.0 * minf(1.4, fat)) * s, (7.0 + 1.5 * air) * s, Color(SHADE, 0.3 + 0.22 * air))
 	if g.zooming() or c.boost > 0.0:
 		var ghost := CatArt.Look.new()
-		for k: String in ["fur", "fat", "t", "run", "air", "rise", "tilt", "sx", "sy", "mood"]:
+		for k: String in ["fur", "fat", "t", "run", "air", "rise", "tilt", "sx", "sy", "mood", "wag"]:
 			ghost.set(k, o.get(k))
 		ghost.bare = true
 		for q: Vector2 in [Vector2(62.0, 0.16), Vector2(32.0, 0.3)]:
@@ -862,7 +982,13 @@ func _paint_cat(p: Pen) -> void:
 		p.img_at(Art.bits, "glow", x + 8.0, -c.h - 42.0 - 14.0 * minf(1.2, fat), 1.75 + 0.35 * minf(1.4, fat), 0.0, Color(0.72, 0.82, 1.0, 0.42))
 	p.push()
 	p.move(x, -c.h)
-	if c.inv > 0.0 and c.stun <= 0.0 and sin(t * 40.0) > 0.3:
+	if ko > 0.01:
+		# head over heels, and out cold on its back
+		var mid := 40.0 + 9.0 * minf(1.4, fat)
+		p.move(0.0, -mid - 34.0 * sin(ko * PI) - 5.0 * ko)
+		p.turn(PI * 0.96 * ko)
+		p.move(0.0, mid)
+	if c.inv > 0.0 and c.stun <= 0.0 and ko < 0.01 and sin(t * 40.0) > 0.3:
 		p.alpha = 0.55
 	CatArt.draw_run(p, o)
 	p.alpha = 1.0
@@ -890,13 +1016,15 @@ func _paint_friends(p: Pen) -> void:
 		var up := _past_height(list[i][2])
 		var x := _x(list[i][1])
 		p.oval(x, 2.0, 17.0, 3.4, Color(SHADE, 0.25))
-		var id: String = list[i][0] + ("_air" if up > 3.0 else "_run_%d" % (int(fposmod(phase * 1.35 + i * 0.3, 1.0) * 8.0) % 8))
-		p.img_at(s, id, x, -up)
+		p.img_at(s, list[i][0] + "_air" if up > 3.0 else s.loop(list[i][0] + "_run", phase * 1.9 + i * 0.3), x, -up)
 
 func _past_height(ago: float) -> float:
 	for i in range(trail.size() - 1, -1, -1):
 		if trail[i].x <= t - ago:
-			return trail[i].y
+			if i == trail.size() - 1:
+				return trail[i].y
+			# between two frames, so nobody stutters
+			return lerpf(trail[i].y, trail[i + 1].y, (t - ago - trail[i].x) / maxf(0.0001, trail[i + 1].x - trail[i].x))
 	return 0.0
 
 func _paint_effects(p: Pen) -> void:
@@ -1016,8 +1144,20 @@ func _paint_front(ci: CanvasItem) -> void:
 		p.img_at(Art.bits, "paw", s.x, s.y, (10.0 + 5.0 * q) / 14.0, 0.0, Color(1, 1, 1, 1.0 - q))
 	if flash > 0.0:
 		p.rect(0.0, 0.0, w, vh, Color(1, 1, 1, minf(0.7, flash * 4.0)))
+	if pain > 0.0:
+		_paint_pain(ci, minf(0.62, pain * 1.5))
 	if fade > 0.0:
 		p.rect(0.0, 0.0, w, vh, Color(D.INK, 1.0 - absf(fade - 0.5) * 2.0))
+
+## Red closing in from the edges.
+func _paint_pain(ci: CanvasItem, a: float) -> void:
+	var red := Color(1.0, 0.13, 0.17, a)
+	var none := Color(1.0, 0.13, 0.17, 0.0)
+	var wide := w * 0.2
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+	for side: Array in [[Vector2.ZERO, Vector2(0.0, vh), Vector2(wide, 0.0)], [Vector2(w, 0.0), Vector2(w, vh), Vector2(-wide, 0.0)],
+			[Vector2.ZERO, Vector2(w, 0.0), Vector2(0.0, wide)], [Vector2(0.0, vh), Vector2(w, vh), Vector2(0.0, -wide)]]:
+		ci.draw_polygon(PackedVector2Array([side[0], side[1], side[1] + side[2], side[0] + side[2]]), PackedColorArray([red, red, none, none]))
 
 ## Points at a mouse that has run out of view.
 func _paint_arrow(p: Pen) -> void:

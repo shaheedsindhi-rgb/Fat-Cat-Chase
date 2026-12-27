@@ -7,6 +7,17 @@ class Sheet:
 	var dst: Dictionary = {}   ## name -> where it goes, in units from its origin
 	var box: Dictionary = {}   ## name -> the full square it was drawn in
 	var info: Dictionary = {}  ## colours and other extras
+	var many: Dictionary = {}  ## movement -> how many frames it has
+
+	## A frame of a movement that goes round and round. x counts the rounds.
+	func loop(tag: String, x: float) -> String:
+		var n: int = many.get(tag, 1)
+		return "%s_%d" % [tag, int(fposmod(x, 1.0) * n) % n]
+
+	## A frame of a movement that happens once: k goes from 0 to 1.
+	func once(tag: String, k: float) -> String:
+		var n: int = many.get(tag, 1)
+		return "%s_%d" % [tag, clampi(int(k * n), 0, n - 1)]
 
 var _sheets: Dictionary = {}
 var _icons: Dictionary = {}
@@ -46,6 +57,9 @@ func sheet(name_: String) -> Sheet:
 			s.src[id] = Rect2(f[0] - 1.0, f[1] - 1.0, f[2] + 2.0, f[3] + 2.0)
 			s.dst[id] = Rect2(f[4] - 1.0 / k, f[5] - 1.0 / k, (f[2] + 2.0) / k, (f[3] + 2.0) / k)
 			s.box[id] = Rect2(f[7], f[8], f[9] - f[7], f[10] - f[8])
+			var cut := id.rfind("_")
+			if cut > 0 and id.substr(cut + 1).is_valid_int():
+				s.many[id.left(cut)] = maxi(s.many.get(id.left(cut), 0), int(id.substr(cut + 1)) + 1)
 		raw.erase("frames")
 		s.info = raw
 	else:
@@ -68,6 +82,9 @@ func keep_only(names: Array) -> void:
 			continue
 		if key.get_slice("/", 0) in ["mice", "cat", "story", "intro"]:
 			_sheets.erase(key)
+
+func drop(name_: String) -> void:
+	_sheets.erase(name_)
 
 ## A picture from a sheet as a texture for menus, padded back to its square.
 func icon(id: String, sheet_name := "icons") -> Texture2D:

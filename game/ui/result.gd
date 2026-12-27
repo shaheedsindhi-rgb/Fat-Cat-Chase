@@ -1,7 +1,12 @@
 extends "res://game/ui/screen.gd"
 ## The owner comes to see how many rats you caught, and pays up.
 
+const Board = preload("res://game/board.gd")
+
 var r: Dictionary
+var _points: Kit.Heading
+var _who: Control
+var _asked := false
 var _stars: Array[TextureRect] = []
 var _sum: Label
 var _total := 0.0
@@ -27,9 +32,9 @@ func build() -> void:
 	var col := Kit.vbox(8)
 	dock.add_child(Kit.margin(col, 14.0, 6.0, 14.0, 14.0 + Kit.safe_bottom))
 
-	var title := "Level cleared" if r.cleared else "They got away"
+	var title := "Level cleared" if r.cleared else ("Too many bumps" if r.get("why", "") == "hurt" else "They got away")
 	if r.endless:
-		title = "New record" if r.best else "Feast over"
+		title = "New best" if r.best else "Feast over"
 	elif r.cleared and r.boss:
 		title = "World cleared"
 	col.add_child(Kit.heading(title, 36.0, Kit.BUTTER if r.cleared or r.endless else Color.WHITE, 0.5))
@@ -41,12 +46,23 @@ func build() -> void:
 			row.add_child(ic)
 			_stars.append(ic)
 		col.add_child(row)
+	if r.endless or r.cleared:
+		_points = Kit.heading("0 points", 27.0 if r.cleared else 34.0, Color.WHITE, 0.5)
+		col.add_child(_points)
 
 	var v := Kit.vbox(3)
 	col.add_child(Kit.panel(v, Kit.PAPER, 18, 12.0))
-	v.add_child(Kit.label(_line(), 18, Kit.INK, 1, HORIZONTAL_ALIGNMENT_LEFT, true))
+	if r.endless:
+		_who = VBoxContainer.new()
+		_who.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(_who)
+		_fill_who()
+	else:
+		v.add_child(Kit.label(_line(), 18, Kit.INK, 1, HORIZONTAL_ALIGNMENT_LEFT, true))
+		if r.cleared:
+			v.add_child(Kit.label(_goal(), 16, Kit.SOFT, 1, HORIZONTAL_ALIGNMENT_LEFT, true))
 	v.add_child(Kit.Dots.new())
-	_pay_row(v, "%d of %d mice" % [r.caught, r.total] if not r.endless else "%d mice" % r.caught, r.treats)
+	_pay_row(v, "%d of %d mice" % [r.caught, r.total] if not r.endless else "%d mice, best multiplier x%d" % [r.caught, r.combo], r.treats)
 	_pay_row(v, D.REWARDS[r.tier].name, r.reward)
 	if r.has("bonus") and r.bonus > 0.0:
 		v.add_child(Kit.label("Includes +%d%% for making it harder" % roundi(r.bonus * 100.0), 16, Color("a82a14"), 1))
@@ -87,10 +103,14 @@ func build() -> void:
 	home.radius = 18
 	home.pressed.connect(func() -> void: app.go("title"))
 	acts.add_child(home)
-	var shop := Kit.button("Shop", "sec", 20)
+	var shop := Kit.button("Shop" if not r.endless else "Leaders", "sec", 20)
 	shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shop.size_flags_stretch_ratio = 0.7
-	shop.pressed.connect(func() -> void: app.go("shop"))
+	shop.pressed.connect(func() -> void:
+		if r.endless:
+			app.open("board")
+		else:
+			app.go("shop"))
 	acts.add_child(shop)
 	var next: Kit.Chunky
 	if r.endless or not r.cleared:
@@ -115,6 +135,71 @@ func build() -> void:
 func back() -> void:
 	app.go("title")
 
+## Who made this score, and what place that is.
+func _fill_who() -> void:
+	clear(_who)
+	var h := Kit.hbox(9)
+	h.add_child(Kit.icon("trophy", 50.0))
+	var v := Kit.vbox(-3)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	var named: bool = not r.get("entry", {}).is_empty()
+	var big := ""
+	var small := ""
+	if named and not r.entry.better:
+		big = r.entry.name
+		small = "Your best is still %s." % D.comma(Board.best_of(r.entry.name))
+	elif named:
+		big = r.entry.name
+		small = "%s place on the leaderboard." % D.nth(r.place)
+	else:
+		big = "%s place" % D.nth(r.place)
+		small = "Not on the board yet." if r.score > 0 else "No points, no place."
+	var l := Kit.label(big, 21, Kit.INK, 2)
+	l.clip_text = true
+	v.add_child(l)
+	v.add_child(Kit.label(small, 16, Kit.SOFT, 1, HORIZONTAL_ALIGNMENT_LEFT, true))
+	h.add_child(v)
+	if r.score > 0:
+		var b := Kit.Chunky.new()
+		b.radius = 14
+		b.drop = 4.0
+		b.color = Kit.BUTTER
+		b.pad(12, 7)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.body.add_child(Kit.label("Not you?" if named else "Add name", 17, Kit.INK, 2))
+		b.pressed.connect(ask)
+		h.add_child(b)
+	_who.add_child(h)
+
+func ask() -> void:
+	var now: String = r.entry.name if not r.get("entry", {}).is_empty() else Save.player
+	app.open("name", {"score": r.score, "place": r.place, "now": now, "then": _named})
+
+func _named(who: String) -> void:
+	if not r.get("entry", {}).is_empty():
+		Board.take_back(r.entry)
+	Save.player = who
+	r.was = Board.best_of(who)
+	r.place = Board.place(r.score, who)
+	r.entry = Board.add(who, {"score": r.score, "waves": r.waves, "caught": r.caught, "combo": r.combo})
+	Save.commit()
+	Sound.play("star3")
+	_fill_who()
+
+## What it takes to get the next star, or how this compares to last time.
+func _goal() -> String:
+	var need: Array = D.level(r.level).stars
+	if r.stars < 2:
+		return "Second star: %s points." % D.comma(need[1])
+	if r.stars < 3:
+		if r.score >= need[2]:
+			return "Third star: let nobody get away."
+		return "Third star: %s points%s." % [D.comma(need[2]), "" if r.escaped == 0 else " and nobody gets away"]
+	if r.get("best", false):
+		return "Three stars, and your best score here."
+	return "Three stars. Your best here is %s." % D.comma(Save.scores.get(r.level, r.score))
+
 func _line() -> String:
 	if r.level == D.LEVEL_COUNT - 1 and r.cleared and r.first:
 		return "Every world, every boss. The moon is yours, and so is the sofa."
@@ -134,18 +219,25 @@ func _news() -> Array:
 	if r.has("loot"):
 		out.append(["hat_" + r.loot, "thumbs", "New hat: %s." % D.WARDROBE.hat.items[r.loot].name, r.loot])
 	if r.get("feast", false):
-		out.append(["feast", "icons", "Midnight feast is open: mice until three get away."])
+		out.append(["trophy", "icons", "Midnight feast is open: the endless mode, with a leaderboard."])
 	if r.has("opened"):
 		for id: String in r.opened:
 			out.append([id, "icons", "New on the map: %s. %s" % [D.MODIFIERS[id].name, D.MODIFIERS[id].text]])
 	if not r.cleared and not r.endless and out.is_empty():
-		var why: String = "Training in the shop makes the cat faster." if Save.fails.get(r.level, 0) < 2 else "The mice will run a little slower next time."
+		var why: String = "Every bump costs half a heart. Jump over things, and stay down under a blue sign." if r.get("why", "") == "hurt" and Save.fails.get(r.level, 0) < 2 else "Training in the shop makes the cat faster." if Save.fails.get(r.level, 0) < 2 else "The mice will run a little slower next time."
 		out.append(["paws", "icons", why])
 	return out.slice(0, 2)
 
 func _play() -> void:
 	var tw := create_tween()
 	tw.tween_interval(0.35)
+	if _points != null:
+		tw.tween_method(func(q: float) -> void:
+			_points.set_text("%s points" % D.comma(roundi(r.score * q))), 0.0, 1.0, minf(1.1, 0.35 + r.score / 9000.0))
+		if r.endless and r.best:
+			tw.tween_callback(func() -> void:
+				Sound.play("star3")
+				Save.buzz(60))
 	for i in _stars.size():
 		if i >= r.stars:
 			break
@@ -169,3 +261,9 @@ func _play() -> void:
 			last[0] = q
 			if _total > _shown:
 				Sound.play("count", 0.9 + q * 0.6), 0.0, 1.0, 0.9)
+	if r.endless and r.score > 0 and Save.player == "":
+		tw.tween_callback(func() -> void:
+			# the first time, ask who is playing
+			if not _asked and app.top() == "result":
+				_asked = true
+				ask())

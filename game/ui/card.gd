@@ -2,11 +2,14 @@ extends "res://game/ui/screen.gd"
 ## A level before you play it: who is running, which toy to take and how
 ## hard to make it.
 
+const Board = preload("res://game/board.gd")
+
 var level := 0
 var _foot: HBoxContainer
 var _toys: HFlowContainer
 var _mods: GridContainer
 var _bonus: Label
+var _twist := {}
 
 func build() -> void:
 	level = data.level
@@ -16,10 +19,10 @@ func build() -> void:
 	var body: VBoxContainer = parts[0]
 	_foot = parts[1]
 	if feast:
-		body.add_child(Kit.label("Mice keep coming until three get away. A new world every few waves, and a boss now and then.", 17, Kit.SOFT, 1, HORIZONTAL_ALIGNMENT_LEFT, true))
-		if Save.feast_best > 0:
-			body.add_child(Kit.label("Best so far: %d caught" % Save.feast_best, 18, Kit.INK, 2))
+		body.add_child(Kit.label("Mice keep coming until your hearts run out. A new world every ten waves, with a boss before each.", 17, Kit.SOFT, 1, HORIZONTAL_ALIGNMENT_LEFT, true))
+		body.add_child(_ladder())
 	else:
+		_twist = D.TWISTS.get(lv.twist, {})
 		var top := Kit.hbox(6)
 		top.add_child(Kit.label("Who's running", 18, Kit.INK, 2))
 		top.add_child(Kit.gap())
@@ -27,6 +30,16 @@ func build() -> void:
 			top.add_child(Kit.stars_row(Save.stars_of(level), 27.0))
 		body.add_child(top)
 		body.add_child(_who(lv))
+		if not _twist.is_empty():
+			var t := Kit.hbox(9)
+			t.add_child(Kit.icon(_twist.icon, 40.0))
+			var v := Kit.vbox(-3)
+			v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			v.add_child(Kit.label(_twist.name, 18, Kit.INK, 2))
+			v.add_child(Kit.label(_twist.text, 16, Kit.SOFT, 1, HORIZONTAL_ALIGNMENT_LEFT, true))
+			t.add_child(v)
+			body.add_child(Kit.panel(t, Color("ffe08a"), 14, 7.0))
+		body.add_child(_goals(lv))
 	if feast or level >= 2 or Save.toys.size() > 1:
 		body.add_child(Kit.label("Toy to take", 18, Kit.INK, 2))
 		_toys = HFlowContainer.new()
@@ -36,7 +49,7 @@ func build() -> void:
 		body.add_child(_toys)
 		_fill_toys()
 	if Save.cleared_count() >= 2:
-		body.add_child(Kit.label("Make it harder, get more treats", 18, Kit.INK, 2))
+		body.add_child(Kit.label("Make it harder for more points and treats", 18, Kit.INK, 2, HORIZONTAL_ALIGNMENT_LEFT, true))
 		_mods = GridContainer.new()
 		_mods.columns = 2
 		_mods.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -46,7 +59,7 @@ func build() -> void:
 		_fill_mods()
 	var go := Kit.button("Chase", "pri", 24)
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	go.pressed.connect(func() -> void: app.start_chase(level, Save.mods.duplicate()))
+	go.pressed.connect(func() -> void: app.start_chase(level, _chosen()))
 	_bonus = Kit.label("", 17, Color.WHITE, 2)
 	_foot.add_child(_bonus)
 	_foot.add_child(go)
@@ -55,9 +68,60 @@ func build() -> void:
 func refresh() -> void:
 	app.swap("card", data)
 
+## What each star asks for, and your best score so far.
+func _goals(lv: Dictionary) -> Control:
+	var h := Kit.hbox(6)
+	for n in 3:
+		var v := Kit.vbox(-2)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var row := Kit.hbox(-5)
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		for i in n + 1:
+			row.add_child(Kit.icon("star_on", 23.0))
+		v.add_child(row)
+		v.add_child(Kit.label("Finish" if n == 0 else D.comma(lv.stars[n]), 17, Kit.INK, 2, HORIZONTAL_ALIGNMENT_CENTER))
+		if n == 2:
+			v.add_child(Kit.label("no escapes", 15, Kit.SOFT, 1, HORIZONTAL_ALIGNMENT_CENTER))
+		elif n == 1:
+			v.add_child(Kit.label("points", 15, Kit.SOFT, 1, HORIZONTAL_ALIGNMENT_CENTER))
+		elif Save.scores.has(level):
+			v.add_child(Kit.label("Best: %s" % D.comma(Save.scores[level]), 15, Kit.SOFT, 1, HORIZONTAL_ALIGNMENT_CENTER))
+		h.add_child(v)
+	return Kit.panel(h, Kit.MILK, 14, 7.0)
+
+## Who is next on the leaderboard.
+func _ladder() -> Control:
+	var best := Board.best_of(Save.player)
+	var next: Dictionary = {}
+	for r: Dictionary in Board.rows():
+		if r.score > best and not r.me:
+			next = r
+	var h := Kit.hbox(9)
+	h.add_child(Kit.icon("trophy", 44.0))
+	var v := Kit.vbox(-3)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(Kit.label("%s, your best is %s" % [Save.player, D.comma(best)] if best > 0 else "Get on the leaderboard", 17, Kit.INK, 2, HORIZONTAL_ALIGNMENT_LEFT, true))
+	v.add_child(Kit.label("Next to beat: %s, %s" % [next.name, D.comma(next.score)] if not next.is_empty() else "Nobody is ahead of you.", 16, Kit.SOFT, 1, HORIZONTAL_ALIGNMENT_LEFT, true))
+	h.add_child(v)
+	var b := Kit.Chunky.new()
+	b.radius = 14
+	b.drop = 4.0
+	b.color = Kit.BUTTER
+	b.pad(12, 7)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.body.add_child(Kit.label("Leaders", 17, Kit.INK, 2))
+	b.pressed.connect(func() -> void: app.open("board"))
+	h.add_child(b)
+	return Kit.panel(h, Kit.MILK, 14, 7.0)
+
+## The chosen modifiers, without the one this level has by itself.
+func _chosen() -> Array:
+	return Save.mods.filter(func(id: String) -> bool: return id != _twist.get("mod", ""))
+
 func _count() -> void:
 	var sum := 0.0
-	for id: String in Save.mods:
+	for id: String in _chosen():
 		sum += D.MODIFIERS[id].bonus
 	_bonus.text = "Reward\n+%d%%" % roundi(sum * 100.0)
 	_bonus.visible = sum > 0.0
@@ -120,6 +184,8 @@ func _fill_mods() -> void:
 	clear(_mods)
 	var done := Save.cleared_count()
 	for id: String in D.MODIFIERS:
+		if id == _twist.get("mod", ""):
+			continue
 		var m: Dictionary = D.MODIFIERS[id]
 		var open: bool = done >= m.need
 		var on := Save.mods.has(id) and open

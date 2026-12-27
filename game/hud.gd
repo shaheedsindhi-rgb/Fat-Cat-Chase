@@ -6,6 +6,9 @@ const Pen = preload("res://game/pen.gd")
 const D = preload("res://game/data.gd")
 const Chase = preload("res://game/chase.gd")
 const Kit = preload("res://game/kit.gd")
+const Board = preload("res://game/board.gd")
+
+signal passed(who: Dictionary, left: int)
 
 signal run_tap(pos: Vector2)
 signal jump_tap
@@ -25,8 +28,16 @@ var _fingers: Dictionary = {}  ## finger -> {pad, pos, at, jumped}
 var _press: Dictionary = {"run": 0.0, "jump": 0.0, "toy": 0.0}
 var _no := 0.0
 var _hit := 0.0
-var _lives := 3
+var _health := 6
+var _combo := 1
+var _bump := 0.0               ## the multiplier jumps when it changes: 1 up, -1 down
+var _shown := 0.0              ## the score, counting up to where it is
+var _stars := 0
+var _star_t := 0.0
 var _dark := StyleBoxFlat.new()
+var _ahead: Array = []         ## everybody on the board, the lowest first
+var _next := 0                 ## the one to beat now
+var _next_t := 0.0
 
 
 func _ready() -> void:
@@ -38,7 +49,18 @@ func _ready() -> void:
 
 func start(game: Chase) -> void:
 	g = game
-	_lives = g.lives
+	_health = g.health
+	_combo = 1
+	_bump = 0.0
+	_shown = 0.0
+	_stars = 0
+	_star_t = 0.0
+	_ahead = []
+	_next = 0
+	_next_t = 0.0
+	if g.endless:
+		_ahead = Board.rows()
+		_ahead.reverse()
 	_fingers.clear()
 	holding = 0
 	nudge = ""
@@ -149,10 +171,30 @@ func _process(dt: float) -> void:
 		_press[k] = maxf(0.0, _press[k] - dt * 9.0)
 	_no = maxf(0.0, _no - dt)
 	_hit = maxf(0.0, _hit - dt)
-	if g.lives != _lives:
-		if g.lives < _lives:
-			_hit = 0.5
-		_lives = g.lives
+	if g.health != _health:
+		if g.health < _health:
+			_hit = 0.6
+		_health = g.health
+	if g.combo != _combo:
+		_bump = 1.0 if g.combo > _combo else -1.0
+		_combo = g.combo
+	_bump = move_toward(_bump, 0.0, dt * 2.6)
+	_shown = minf(g.score, lerpf(_shown, g.score, 1.0 - exp(-dt * 12.0)) + 1.0)
+	_star_t = maxf(0.0, _star_t - dt)
+	if not g.endless:
+		var n := 0
+		for i in 3:
+			if g.score >= g.level.stars[i] and g.score > 0 and (i < 2 or g.escaped == 0):
+				n = i + 1
+		if n > _stars:
+			_star_t = 0.6
+			Sound.play("star%d" % n)
+		_stars = n
+	_next_t = maxf(0.0, _next_t - dt)
+	while _next < _ahead.size() and g.score > _ahead[_next].score:
+		_next += 1
+		_next_t = 0.6
+		passed.emit(_ahead[_next - 1], _ahead.size() - _next)
 	queue_redraw()
 
 func _draw() -> void:
@@ -162,15 +204,25 @@ func _draw() -> void:
 	var icons := Art.sheet("icons")
 	p.begin(self)
 	var top := Kit.safe_top + 10.0
-	var hearts := maxi(g.start_lives, g.lives)
+	@warning_ignore("integer_division")
+	var hearts := g.health_max / 2
 
-	# lives
+	# hearts, by halves
 	var lw := 16.0 + hearts * 27.0
 	_slab(Rect2(10.0, top, lw, 40.0))
 	for i in hearts:
-		var on := i < g.lives
-		var k := 1.0 + (0.6 * sin(_hit / 0.5 * PI) if not on and i == g.lives and _hit > 0.0 else 0.0)
-		p.img_at(icons, "life" if on else "life_off", 31.5 + i * 27.0, top + 20.0, k)
+		var left_ := clampi(g.health - i * 2, 0, 2)
+		@warning_ignore("integer_division")
+		var here := i == g.health / 2
+		var k := 1.0
+		if _hit > 0.0 and here:
+			k += 0.6 * sin(_hit / 0.6 * PI)
+		elif g.health <= 2 and left_ > 0:
+			k += 0.14 * absf(sin(t * 7.0))         # the last heart beats
+		var hx := 31.5 + i * 27.0
+		p.img_at(icons, "life" if left_ == 2 else "life_off", hx, top + 20.0, k)
+		if left_ == 1:
+			_half(icons, hx, top + 20.0, k)
 
 	# the race to the hole
 	var m := g.target()
@@ -204,7 +256,7 @@ func _draw() -> void:
 
 	_second_row(p, icons, top + 48.0)
 	if m != null and m.boss:
-		_boss_bar(p, m, top + 104.0)
+		_boss_bar(p, m, top + 128.0)
 	_pads(p, icons)
 
 static func _along(x: float, from: float, to: float, a: float, b: float) -> float:
@@ -220,24 +272,46 @@ func _text(s: String, at: Vector2, size_: int, color: Color, font: Font, align :
 		at.x -= font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x * 0.5
 	draw_string(font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, color)
 
+## The left half of a heart.
+func _half(icons: Art.Sheet, x: float, y: float, k: float) -> void:
+	var src: Rect2 = icons.src["life"]
+	var dst: Rect2 = icons.dst["life"]
+	src.size.x *= 0.5
+	dst.size.x *= 0.5
+	draw_set_transform_matrix(Transform2D(0.0, Vector2(k, k), 0.0, Vector2(x, y)))
+	draw_texture_rect_region(icons.tex, dst, src)
+
 func _second_row(p: Pen, icons: Art.Sheet, y: float) -> void:
+	# the score, and the stars it is worth so far
+	var font := Art.text_black
+	var points := D.comma(int(_shown))
+	var pw := font.get_string_size(points, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
+	var stars := 0.0 if g.endless else 62.0
+	_slab(Rect2(10.0, y, pw + 26.0 + stars, 36.0))
+	_text(points, Vector2(23.0, y + 25.5), 21, Color.WHITE, font)
+	if not g.endless:
+		for i in 3:
+			var on := i < _stars
+			var pop := 1.0 + (0.8 * sin(_star_t / 0.6 * PI) if on and i == _stars - 1 else 0.0)
+			p.img_at(icons, "star_on" if on else "star_off", 40.0 + pw + i * 20.0, y + 18.0, 0.78 * pop)
+	var used := 10.0 + pw + 26.0 + stars + 8.0
+	used += _badge(p, used, y)
+
+	var y2 := y + 41.0
 	var money := D.fmt(g.treats)
-	var tw := Art.text_black.get_string_size(money, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
-	_slab(Rect2(10.0, y, tw + 58.0, 36.0))
-	p.img_at(Art.things, "treat", 34.0, y + 18.0, 1.05)
-	_text(money, Vector2(55.0, y + 25.0), 19, Kit.BUTTER, Art.text_black)
+	var tw := font.get_string_size(money, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	_slab(Rect2(10.0, y2, tw + 54.0, 32.0))
+	p.img_at(Art.things, "treat", 32.0, y2 + 16.0, 0.95)
+	_text(money, Vector2(51.0, y2 + 22.5), 18, Kit.BUTTER, font)
 	var kg := "%.1f kg" % D.kg_of(g.cat.fat)
-	var kw := Art.text_black.get_string_size(kg, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-	_slab(Rect2(10.0, y + 41.0, kw + 26.0, 32.0))
-	_text(kg, Vector2(23.0, y + 63.0), 18, Color.WHITE, Art.text_black)
+	var kw := font.get_string_size(kg, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	_slab(Rect2(tw + 70.0, y2, kw + 24.0, 32.0))
+	_text(kg, Vector2(tw + 82.0, y2 + 22.5), 18, Color.WHITE, font)
 	if g.endless:
-		var s := "%d caught" % g.caught
-		var sw := Art.text_black.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
-		_slab(Rect2(size.x - sw - 36.0, y, sw + 26.0, 36.0))
-		_text(s, Vector2(size.x - sw - 23.0, y + 25.0), 19, Color.WHITE, Art.text_black)
+		_rival(p, y, font)
 		return
 	# who is still to come
-	var per := mini(8, int((size.x - tw - 100.0) / 30.0))
+	var per := clampi(int((size.x - maxf(used, tw + kw + 104.0) - 14.0) / 30.0), 3, 8)
 	var n := g.roster.size()
 	for i in n:
 		var e := g.roster[i]
@@ -256,6 +330,67 @@ func _second_row(p: Pen, icons: Art.Sheet, y: float) -> void:
 		if e.status == "caught" or e.status == "gone":
 			p.oval(at.x + 9.0, at.y + 9.0, 7.5, 7.5, D.INK)
 			p.oval(at.x + 9.0, at.y + 9.0, 5.6, 5.6, Color("7ddc6f") if e.status == "caught" else Kit.TOMATO)
+
+## The next one to beat on the leaderboard.
+func _rival(p: Pen, y: float, font: Font) -> void:
+	var s := "1st place!"
+	var who := {}
+	if _next < _ahead.size():
+		who = _ahead[_next]
+		s = D.comma(who.score)
+	var sw := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	var wide := sw + 60.0
+	var x := size.x - wide - 10.0
+	_slab(Rect2(x, y, wide, 36.0))
+	var k := 1.0 + 0.5 * sin(_next_t / 0.6 * PI)
+	if who.is_empty():
+		p.img_at(Art.sheet("icons"), "trophy", x + 23.0, y + 18.0, 0.55 * k)
+	elif who.rival:
+		p.img_at(Art.sheet("icons"), who.icon, x + 23.0, y + 18.0, 0.46 * k)
+	else:
+		p.img_at(Art.sheet("thumbs"), "fur_" + String(who.fur), x + 23.0, y + 19.0, 0.52 * k)
+	_text(s, Vector2(x + 45.0, y + 25.0), 18, Color.WHITE, font)
+	# how close you are
+	if not who.is_empty():
+		var from: float = _ahead[_next - 1].score if _next > 0 else 0.0
+		var q := clampf((g.score - from) / maxf(1.0, who.score - from), 0.0, 1.0)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+		draw_rect(Rect2(x + 14.0, y + 41.0, wide - 28.0, 5.0), Color(D.INK, 0.75))
+		draw_rect(Rect2(x + 14.0, y + 41.0, (wide - 28.0) * q, 5.0), Kit.BUTTER)
+
+## The multiplier, right behind the score. Returns how wide it is.
+func _badge(p: Pen, x: float, y: float) -> float:
+	var twice := g.double_t > 0.0
+	var n := g.combo * (2 if twice else 1)
+	if n < 2 and _bump >= 0.0:
+		return 0.0
+	var s := "x%d" % n
+	var wide := Pen.word_width(s, 21.0) + 20.0
+	var hot := clampf((g.combo - 1) / 9.0, 0.0, 1.0)
+	var color := Kit.BUTTER.lerp(Kit.TOMATO, hot) if hot > 0.1 else Color("8fe3ff")
+	if twice:
+		color = Color("ffe14d") if fposmod(t, 0.3) < 0.15 else Color.WHITE
+	elif _bump < 0.0:
+		color = Color("8d86ab")
+	var k := 1.0 + 0.4 * maxf(0.0, _bump) * absf(sin(_bump * 7.0)) + (0.05 * absf(sin(t * 6.0)) if hot > 0.6 else 0.0)
+	var mid := Vector2(x + wide * 0.5, y + 18.0)
+	if _bump < 0.0:
+		mid.x += sin(t * 60.0) * 4.0 * -_bump
+	draw_set_transform_matrix(Transform2D(-0.07, Vector2(k, k), 0.0, mid))
+	var bg := _dark.bg_color
+	_dark.bg_color = D.INK
+	draw_style_box(_dark, Rect2(-wide * 0.5 - 3.0, -21.0, wide + 6.0, 42.0))
+	_dark.bg_color = color
+	draw_style_box(_dark, Rect2(-wide * 0.5, -18.0, wide, 36.0))
+	_dark.bg_color = bg
+	p.push()
+	p.m = Transform2D(-0.07, Vector2(k, k), 0.0, mid)
+	p.word(s, 0.0, 10.0, 21.0, Color.WHITE)
+	p.pop()
+	if twice:
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+		draw_rect(Rect2(x, y + 41.0, wide * g.double_t / Chase.DOUBLE_TIME, 5.0), Color("ffe14d"))
+	return wide + 10.0
 
 func _boss_bar(p: Pen, m: Chase.Mouse, y: float) -> void:
 	var name_: String = D.MICE[m.type].name if not m.pilot else "Tiny pilot"

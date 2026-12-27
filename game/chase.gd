@@ -8,6 +8,11 @@ const D = preload("res://game/data.gd")
 const GRAVITY := 2100.0
 const HANG := 190.0           ## slower than this, up or down, counts as the top of a jump
 const FEAST_BOSSES := ["cheddar", "baroness", "shadow", "king", "mecha"]
+const TOP_COMBO := 10         ## the multiplier goes no higher in a level,
+const FEAST_COMBO := 25       ## and this far in the endless mode
+const HEAT := 0.02            ## mice run this much faster for each step of it
+const QUICK := 0.36           ## caught within this share of its time is quick
+const DOUBLE_TIME := 8.0      ## seconds a x2 coin lasts
 
 
 class Cat:
@@ -136,8 +141,13 @@ var dt := 0.0
 var stop := 0.0               ## brief freeze on impact
 var events: Array[Dictionary] = []
 var cat := Cat.new()
-var lives := 3
-var start_lives := 3
+var health := 6               ## in half hearts
+var health_max := 6
+var score := 0
+var combo := 1                ## the multiplier: up with every catch, down when things go wrong
+var best_combo := 1
+var double_t := 0.0           ## seconds left of a x2 coin
+var hurry := 0.0              ## how much faster the mice run because you are so quick
 var treats := 0
 var caught := 0
 var escaped := 0
@@ -163,6 +173,7 @@ var pending_snack := false
 var offered: Array = []
 var snacks: Array = []
 var cleared := false
+var lost_by := ""             ## "escape", "hurt" or "boss"
 var roster: Array[Dictionary] = []
 var total := 0
 var waves: Array = []
@@ -175,10 +186,12 @@ func _init(level_index: int, p_stats: D.Stats, p_toy: String, p_toy_lv: int, rng
 	toy_lv = maxi(1, p_toy_lv)
 	rng.seed = rng_seed
 	endless = level_index < 0
+	if not endless:
+		D.apply_twist(stats, D.level(level_index).twist)
 	cat.fat = stats.fat_start
 	fat_max = stats.fat_start
-	lives = stats.lives
-	start_lives = stats.lives
+	health = stats.lives * 2
+	health_max = health
 	if not endless:
 		level = D.level(level_index)
 		world = level.w
@@ -206,6 +219,36 @@ func mult() -> float:
 
 func speed_now() -> float:
 	return 198.0 + 5.5 * wave_no + 0.23 * wave_no * wave_no if endless else float(level.spd)
+
+## The better it goes, the faster they run. That keeps a chase exciting for
+## two quick thumbs and for one slow finger.
+func heat() -> float:
+	return 1.0 + HEAT * (combo - 1) + hurry
+
+## Adds points, multiplied by whatever is running. Returns what was added.
+func gain(points: float) -> int:
+	var got := roundi(points * combo * (2.0 if double_t > 0.0 else 1.0) * stats.reward)
+	score += got
+	return got
+
+func _set_combo(n: int) -> void:
+	n = clampi(n, 1, FEAST_COMBO if endless else TOP_COMBO)
+	if n == combo:
+		return
+	say("combo", {"from": combo, "to": n})
+	combo = n
+	best_combo = maxi(best_combo, combo)
+
+## Takes half hearts away. Returns false if that was the last of them.
+func _ouch(halves: int, why: String) -> bool:
+	health = maxi(0, health - halves)
+	if health > 0:
+		return true
+	phase = "lost"
+	lost_by = why
+	timer = 1.8
+	say("lost", {"why": why})
+	return false
 
 func gravity() -> float:
 	return GRAVITY * stats.grav * float(D.WORLDS[world].grav)
@@ -574,6 +617,7 @@ func _step_cat() -> void:
 	c.chomp = maxf(0.0, c.chomp - dt)
 	c.buffer = maxf(0.0, c.buffer - dt)
 	c.stun = maxf(0.0, c.stun - dt)
+	double_t = maxf(0.0, double_t - dt)
 	if phase == "run":
 		if stats.auto > 0.0:
 			push(stats.auto * dt)
@@ -652,28 +696,74 @@ func _lay_track() -> void:
 			if not m.dead:
 				boss = boss or m.boss
 				near_hole = near_hole or absf(m.hole - x) < 170.0
-		var dens: float = (minf(0.95, 0.35 + wave_no * 0.04) if endless else float(level.obs)) * stats.obst * (0.55 if boss else 1.0)
+		var dens: float = (minf(1.0, 0.45 + wave_no * 0.03) if endless else float(level.obs)) * stats.obst * (0.55 if boss else 1.0)
+		var tricks: float = minf(1.0, wave_no / 22.0) if endless else float(level.tricks)
+		var pace := maxf(cat.ve, 240.0)
+		var last := x                        # where the last thing of this group stands
 		if not near_hole and rng.randf() < minf(0.95, dens * 1.15):
-			var list: Array = D.WORLDS[world].props
-			var kind: String = list[rng.randi() % list.size()]
-			var p := _thing(kind, x, 0.0, 0.0)
-			p.w = D.PROPS[kind].w
-			p.tall = D.PROPS[kind].h
-			p.type = D.PROPS[kind].get("kind", "solid")
-			props.append(p)
-			if rng.randf() < 0.55:
-				for i in range(-2, 3):
-					_pickup("treat", x + i * 42.0, 74.0 + 46.0 * cos(i * 0.62))
-		elif rng.randf() < 0.6:
-			for i in 4:
+			var roll_ := rng.randf()
+			var hang := 0.5 if stats.hang else tricks * 0.34
+			if roll_ < hang:
+				# hangs down: stay on the floor
+				_put_high(x)
+				if stats.spill or rng.randf() < 0.6:
+					for i in range(-2, 3):
+						_pickup("treat", x + i * 38.0, 22.0)
+				if not boss and rng.randf() < tricks * 0.6:
+					last = x + pace * 0.95
+					_put_prop(last)
+			elif roll_ < hang + tricks * 0.26 and not boss:
+				# two in a row, for one good jump
+				last = x + pace * 0.3
+				_put_prop(x, true)
+				_put_prop(last, true)
+				if stats.spill or rng.randf() < 0.7:
+					for i in range(-1, 4):
+						_pickup("treat", x + i * pace * 0.1, 112.0)
+			else:
+				_put_prop(x)
+				if stats.spill or rng.randf() < 0.55:
+					for i in range(-2, 3):
+						_pickup("treat", x + i * 42.0, 74.0 + 46.0 * cos(i * 0.62))
+						if stats.spill:
+							_pickup("treat", x + i * 42.0, 108.0 + 46.0 * cos(i * 0.62))
+		elif stats.spill or rng.randf() < 0.6:
+			for i in (8 if stats.spill else 4):
 				_pickup("treat", x + i * 38.0, 24.0)
+				if stats.spill:
+					_pickup("treat", x + i * 38.0 + 19.0, 54.0)
 		var roll := rng.randf()
 		if roll < 0.045:
-			_pickup("catnip", x + 190.0, 60.0)
-		elif roll < 0.07 and lives < start_lives:
-			_pickup("milk", x + 190.0, 60.0)
-		var calm := 760.0 - 300.0 * minf(1.0, dens * 0.8)
-		gen_x += maxf(calm * rng.randf_range(0.85, 1.25), cat.ve * 1.25)
+			_pickup("catnip", last + 190.0, 60.0)
+		elif roll < 0.045 + (0.05 if health < health_max else 0.0) + (0.05 if health <= 2 else 0.0):
+			_pickup("milk", last + 190.0, 60.0)
+		elif roll > 0.955 and (endless or level.i >= 2):
+			_pickup("double", last + 190.0, 96.0)
+		var calm := 720.0 - 300.0 * minf(1.0, dens * 0.8)
+		gen_x = last + maxf(calm * rng.randf_range(0.85, 1.25), pace * 1.25)
+
+## Something to jump over, of the kind this world has.
+func _put_prop(x: float, solid := false) -> void:
+	var list: Array = D.WORLDS[world].props
+	var kind: String = list[rng.randi() % list.size()]
+	if stats.only != "" and not solid and list.has(stats.only) and rng.randf() < 0.75:
+		kind = stats.only
+	while solid and D.PROPS[kind].has("kind"):
+		kind = list[rng.randi() % list.size()]
+	var p := _thing(kind, x, 0.0, 0.0)
+	p.w = D.PROPS[kind].w
+	p.tall = D.PROPS[kind].h
+	p.type = D.PROPS[kind].get("kind", "solid")
+	props.append(p)
+
+## Something that hangs down over the way: only trouble if you jump.
+func _put_high(x: float) -> void:
+	var kind: String = "wash" if stats.hang else D.WORLDS[world].high
+	var p := _thing(kind, x, D.HIGH_UP, 0.0)
+	p.w = D.PROPS[kind].w
+	p.tall = D.PROPS[kind].h
+	p.type = "high"
+	props.append(p)
 
 func _step_mice() -> void:
 	# a brain can add decoys while we are looping, so walk a copy
@@ -701,7 +791,7 @@ func _step_mice() -> void:
 			_think(m, gap)
 		if m.dead:
 			continue
-		var want := m.base * stats.mouse * m.mul
+		var want := m.base * stats.mouse * m.mul * (heat() if phase == "run" else 1.0)
 		if gap > view + 130.0:
 			want *= 0.74                     # waits for you, cheekily
 		elif gap < 110.0 and not m.boss:
@@ -745,7 +835,7 @@ func _hop_props(m: Mouse) -> void:
 	if m.h > 0.0 or m.dug or m.phased or m.v < 60.0:
 		return
 	for p in props:
-		if p.state != "ok":
+		if p.state != "ok" or p.type == "high":
 			continue
 		var d := p.x - m.x
 		if d > -10.0 and d < 40.0:
@@ -761,7 +851,7 @@ func _smash_props(m: Mouse) -> void:
 	if m.dug or m.h > 60.0:
 		return
 	for p in props:
-		if p.state == "ok" and absf(p.x - m.x) < 46.0:
+		if p.state == "ok" and p.type != "high" and absf(p.x - m.x) < 46.0:
 			p.state = "broken"
 			say("smash", {"p": p, "by": m})
 
@@ -775,12 +865,9 @@ func _escape(m: Mouse) -> void:
 	escaped += 1
 	streak = 0
 	cat.v *= 0.7
-	lives = 0 if m.boss else lives - 1
-	if lives <= 0:
-		lives = 0
-		phase = "lost"
-		timer = 1.8
-		say("lost", {"boss": m.boss})
+	_set_combo(1)
+	hurry = maxf(-0.06, hurry - 0.22)
+	_ouch(health if m.boss else 2, "boss" if m.boss else "escape")
 
 func _can_bite(m: Mouse) -> bool:
 	if m.dead or m.phased or m.dug or m.inv > 0.0:
@@ -824,6 +911,7 @@ func hurt(m: Mouse, amount: int, by: String) -> void:
 	if m.hp <= 0:
 		_catch(m)
 		return
+	gain(50.0 if m.boss else 20.0)
 	m.hurt = 0.4
 	m.inv = 0.5 if by_bite else 0.12
 	if by_bite:
@@ -884,9 +972,14 @@ func _catch(m: Mouse) -> void:
 	if not m.entry.is_empty():
 		m.entry.status = "caught"
 	streak += 1
-	var bonus := 1.0 + minf(1.0, 0.1 * (streak - 1))
+	var bonus := 1.0 + 0.1 * (combo - 1)
 	var got := maxi(1, roundi(m.val * mult() * stats.treat * stats.reward * bonus * (1.5 if air else 1.0)))
 	treats += got
+	var used := (m.born * m.base) / maxf(1.0, m.hole - m.x0)
+	var quick := used < QUICK and not m.boss and m.type != "gold"
+	hurry = clampf(hurry + (0.6 - used) * 0.3, -0.06, 0.6)
+	var points := gain(m.val * 10.0 * (1.5 if air else 1.0) * (1.25 if quick else 1.0))
+	_set_combo(combo + (2 if air else 1))
 	if m.entry.is_empty() or not m.entry.bonus:
 		caught += 1
 	tally[m.type] = tally.get(m.type, 0) + 1
@@ -904,7 +997,7 @@ func _catch(m: Mouse) -> void:
 				o.dead = true
 		for z in hazards:
 			z.dead = true
-	say("catch", {"m": m, "got": got, "air": air, "streak": streak})
+	say("catch", {"m": m, "got": got, "points": points, "air": air, "quick": quick, "streak": streak})
 
 func _pop(m: Mouse) -> void:
 	if m.type != "float" or m.popped:
@@ -920,18 +1013,24 @@ func _step_props() -> void:
 		if p.state != "ok":
 			continue
 		var half := p.w * 0.36
-		if cat.x + 30.0 < p.x - half or cat.x - 12.0 > p.x + half or cat.h > p.tall * 0.72:
+		if p.type == "high":
+			# its underside is above a cat on the floor, however fat
+			if cat.x + 34.0 < p.x - half or cat.x - 20.0 > p.x + half or cat.h < D.HIGH_FREE:
+				continue
+		elif cat.x + 30.0 < p.x - half or cat.x - 12.0 > p.x + half or cat.h > p.tall * 0.72:
 			continue
 		if unstoppable() or ((stats.smash or cat.fat >= 1.0) and p.type == "solid"):
-			p.state = "broken" if p.type == "solid" else "used"
-			if p.type == "solid":
+			p.state = "used" if p.type in ["slip", "goo"] else "broken"
+			if p.state == "broken":
 				var got := maxi(1, roundi(mult() * stats.reward))
 				treats += got
-				say("smash", {"p": p, "got": got})
+				say("smash", {"p": p, "got": gain(10.0)})
 			continue
 		if cat.inv > 0.0:
 			continue
 		p.state = "knocked" if p.type == "solid" else "used"
+		if p.type == "high":
+			cat.vh = minf(cat.vh, -120.0)
 		if p.type == "goo":
 			cat.slow = 1.1
 			say("goo", {"p": p})
@@ -943,9 +1042,12 @@ func _bonk(kind: String, what: Thing) -> bool:
 		return false
 	cat.stun = 0.4 if kind == "slip" else 0.5
 	cat.v *= 0.55 if kind == "slip" else 0.4
-	cat.inv = 1.15
+	cat.inv = 1.5
 	bonks += 1
 	say("bonk", {"kind": kind, "what": what})
+	_set_combo(ceili(combo * 0.5))
+	hurry = maxf(-0.06, hurry - 0.04)
+	_ouch(1, "hurt")
 	return true
 
 func _step_shots() -> void:
@@ -1115,10 +1217,9 @@ func _stomp_guard(z: Thing) -> void:
 	z.dead = true
 	if not cat.ground:
 		cat.vh = 430.0
-	var got := maxi(1, roundi(3.0 * mult() * stats.reward))
-	treats += got
+	treats += maxi(1, roundi(3.0 * mult() * stats.reward))
 	cat.fat = minf(2.4, cat.fat + 0.02)
-	say("stompguard", {"z": z, "got": got})
+	say("stompguard", {"z": z, "got": gain(40.0)})
 
 func _step_pickups() -> void:
 	var reach := stats.magnet + (90.0 if cat.zoom_t > 0.0 else 0.0)
@@ -1138,7 +1239,11 @@ func _step_pickups() -> void:
 				"treat":
 					var got := maxi(1, roundi(mult() * stats.reward))
 					treats += got
+					gain(5.0)
 					say("treat", {"p": p, "got": got})
+				"double":
+					double_t = DOUBLE_TIME
+					say("double", {"p": p})
 				"catnip":
 					if cat.zoom_t <= 0.0:
 						cat.zoom = minf(100.0, cat.zoom + 45.0)
@@ -1146,7 +1251,7 @@ func _step_pickups() -> void:
 						cat.zoom_t += 1.0
 					say("catnip", {"p": p})
 				"milk":
-					lives = mini(lives + 1, maxi(3, start_lives))
+					health = mini(health + 2, health_max)
 					say("milk", {"p": p})
 		elif p.x < cat.x - 260.0:
 			p.dead = true
@@ -1204,7 +1309,9 @@ func choose_snack(id: String) -> bool:
 		return false
 	D.apply_snack(id, stats)
 	match id:
-		"milk": lives = mini(lives + 1, 5)
+		"milk":
+			health_max = mini(health_max + 2, 10)
+			health = mini(health + 2, health_max)
 		"lunch": cat.fat = minf(2.4, cat.fat + 0.3)
 		"idol": gold_next = true
 	snacks.append(id)
@@ -1224,6 +1331,14 @@ func _tidy() -> void:
 	while not props.is_empty() and props[0].x < cat.x - 420.0:
 		props.remove_at(0)
 
+## Stars come from the score. The third one also needs every mouse.
+func stars() -> int:
+	if endless:
+		return 0
+	if score >= level.stars[2] and escaped == 0:
+		return 3
+	return 2 if score >= level.stars[1] else 1
+
 ## What the owner makes of it all.
 func result() -> Dictionary:
 	var all := caught + escaped if endless else total
@@ -1232,13 +1347,13 @@ func result() -> Dictionary:
 	if endless:
 		tier = 3 if caught >= 25 else (2 if caught >= 10 else tier)
 	elif cleared and tier > 0:
-		tier = 3 if escaped == 0 else 2
+		tier = stars()
 	var pay: float = 4.0 * caught + 0.5 * caught * caught if endless else (9.0 + 2.2 * total) * float(D.WORLDS[level.w].mult) * share
 	var chonk := 1.0 + 0.3 * minf(1.5, cat.fat)
-	return {"cleared": cleared, "stars": clampi(3 - escaped, 1, 3) if cleared else 0, "tier": tier,
+	return {"cleared": cleared, "stars": stars() if cleared else 0, "tier": tier,
 		"reward": roundi(pay * float(D.REWARDS[tier].mult) * stats.reward * chonk), "treats": treats, "caught": caught, "total": all,
-		"escaped": escaped, "fat": cat.fat, "tally": tally, "waves": wave_no, "streak": best_streak, "air": air_catches,
-		"bonks": bonks, "taps": taps, "fat_max": fat_max}
+		"escaped": escaped, "score": score, "combo": best_combo, "fat": cat.fat, "tally": tally, "waves": wave_no, "streak": best_streak, "air": air_catches,
+		"bonks": bonks, "taps": taps, "fat_max": fat_max, "why": lost_by}
 
 
 # ---------------- brains ----------------

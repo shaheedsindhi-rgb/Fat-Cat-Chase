@@ -149,9 +149,10 @@ class Heading extends Control:
 ## A mouse running on the spot, for the book of mice.
 class Runner extends Control:
 	const Pen = preload("res://game/pen.gd")
+	const MouseArt = preload("res://game/mouse_art.gd")
 	var type := "squeak"
-	var frames: Array = []
-	var fps := 14.0
+	var tag := "run"
+	var pace := 2.1            ## rounds a second
 	var zoom := 1.0
 	var _t := 0.0
 	var _pen := Pen.new()
@@ -173,8 +174,7 @@ class Runner extends Control:
 		draw_style_box(_back, Rect2(Vector2.ZERO, size))
 		_pen.begin(self, Transform2D(0.0, Vector2(zoom, zoom), 0.0, Vector2(size.x * 0.5, size.y - 26.0)))
 		_pen.oval(0.0, 2.0, 44.0, 6.0, Color(0.12, 0.055, 0.2, 0.28))
-		if not frames.is_empty():
-			_pen.img(s, frames[int(_t * fps) % frames.size()])
+		MouseArt.figure(_pen, type, s.loop(tag, _t * pace), _t)
 
 
 static func style(bg: Color, radius := 18, border := 3, edge := INK) -> StyleBoxFlat:
@@ -265,6 +265,28 @@ static func button(text: String, kind := "plain", size := 19, small := "") -> Ch
 	b.body.add_child(v)
 	b.tooltip_text = ""
 	return b
+
+## A box to type a name in.
+static func edit(text: String, hint: String, most: int) -> LineEdit:
+	var e := LineEdit.new()
+	e.text = text
+	e.placeholder_text = hint
+	e.max_length = most
+	e.context_menu_enabled = false
+	e.caret_blink = true
+	e.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	e.custom_minimum_size.y = 62.0
+	e.add_theme_font_override("font", Art.text_black)
+	e.add_theme_font_size_override("font_size", 27)
+	e.add_theme_color_override("font_color", INK)
+	e.add_theme_color_override("font_placeholder_color", Color(INK, 0.4))
+	e.add_theme_color_override("caret_color", TOMATO)
+	e.add_theme_constant_override("caret_width", 3)
+	for id in ["normal", "focus"]:
+		var s := style(Color.WHITE, 16, 3, INK if id == "normal" else TOMATO)
+		s.set_content_margin_all(10.0)
+		e.add_theme_stylebox_override(id, s)
+	return e
 
 static func round_button(id: String, size := 52.0) -> Chunky:
 	var b := Chunky.new()

@@ -2,6 +2,7 @@ extends "res://game/story_art.gd"
 ## Paints the small pictures between the levels. "l7" comes before level 7,
 ## counted from 0; its words are in story.gd.
 
+const MouseArt = preload("res://game/mouse_art.gd")
 const FUMES := Color(0.62, 0.86, 0.25)
 const CARD := Color("c98f4e")
 const CARD_DARK := Color("a56e35")
@@ -59,11 +60,11 @@ func _mouse(p: Pen, kind: String, tag: String, x: float, y: float, k: float, fli
 	p.move(x, y)
 	p.turn(rot)
 	p.size(-k if flip else k, k)
-	p.img(Art.sheet("mice/" + kind), tag)
+	MouseArt.figure(p, kind, tag, t + x * 0.01)
 	p.pop()
 
 func _trot(p: Pen, kind: String, x: float, y: float, k: float, speed: float, flip := false, tag := "run") -> void:
-	_mouse(p, kind, "%s_%d" % [tag, int(fposmod(t * speed + x * 0.013, 1.0) * 8.0) % 8], x, y, k, flip)
+	_mouse(p, kind, Art.sheet("mice/" + kind).loop(tag, t * speed + x * 0.013), x, y, k, flip)
 
 ## Letters that float up and fade.
 func _call(p: Pen, text: String, x: float, y: float, big: float, c := Color.WHITE, speed := 0.45, late := 0.0) -> void:
@@ -137,7 +138,7 @@ func _l2(p: Pen) -> void:
 		p.img_at(Art.things, "trap_shut" if shut else "trap", x, 18.0 + hop, 1.25)
 	if q > 0.5 and q < 0.85:
 		p.word("SNAP!", -half * 0.06, -34.0 - (q - 0.5) * 40.0, 22.0, Color.WHITE)
-	_mouse(p, "snap", "drop_%d" % (int(t * 5.0) % 4), half * 0.76, 14.0, 1.45)
+	_mouse(p, "snap", Art.sheet("mice/snap").loop("drop", t * 1.3), half * 0.76, 14.0, 1.45)
 
 func _l3(p: Pen) -> void:
 	var chew := sin(t * 9.0)
@@ -147,7 +148,7 @@ func _l3(p: Pen) -> void:
 	p.push()
 	p.move(half * 0.4, 12.0)
 	p.size(1.95 + chew * 0.03, 1.95 - chew * 0.05)
-	p.img(Art.sheet("mice/chunk"), "windup_2" if chew > 0.0 else "run_0")
+	p.img(Art.sheet("mice/chunk"), Art.sheet("mice/chunk").once("windup", 0.3 + 0.3 * chew))
 	p.pop()
 	p.img_at(Art.things, "wedge", half * 0.4 + 60.0, -86.0 + chew * 2.0, 1.5, -0.5)
 	_crumbs(p, half * 0.4 + 40.0, -70.0, 5, 34.0)
@@ -181,7 +182,7 @@ func _l6(p: Pen) -> void:
 		p.move(half * 0.46, 14.0 - 24.0 * up)
 		p.turn(-0.42 * up)
 		p.size(-k, k)
-		p.img(Art.sheet("mice/dig"), "run_%d" % (int(t * 9.0) % 8))
+		p.img(Art.sheet("mice/dig"), Art.sheet("mice/dig").loop("run", t * 1.2))
 		p.pop()
 	p.img_at(Art.things, "mound_%d" % (int(t * 5.0) % 2), half * 0.46, 26.0, 2.3)
 	_crumbs(p, half * 0.46, -20.0, 5, 60.0, Color("7d5233"))
@@ -192,7 +193,7 @@ func _l7(p: Pen) -> void:
 	for i in 3:
 		var x: float = half * [-0.08, 0.36, 0.76][i] + sin(t * 0.9 + i * 2.0) * 5.0
 		var y: float = -room * [0.34, 0.96, 0.55][i] - 16.0 + sin(t * 1.5 + i * 1.7) * 6.0
-		_mouse(p, "float", "float_%d" % (int(t * 7.0 + i * 3) % 8), x, y, 1.12, false, sin(t * 1.1 + i) * 0.06, i != 1)
+		_mouse(p, "float", Art.sheet("mice/float").loop("float", t * 1.91 + i * 0.3), x, y, 1.12, false, sin(t * 1.1 + i) * 0.06, i != 1)
 	var o := _look("wild", minf(fat, 1.0))
 	o.paws_up = true
 	_sit(p, -half * 0.6, 14.0 - absf(sin(t * 3.4)) * 12.0, 1.1, o)
@@ -218,7 +219,8 @@ func _l8(p: Pen) -> void:
 			p.word("SPLAT!", head.x + 52.0, head.y - 34.0, 21.0, GOLD)
 	for i in 2:
 		var s := fposmod(q + i * 0.5, 1.0)
-		_mouse(p, "sling", "aim_%d" % (int(s / 0.2 * 4.0) if s < 0.2 else (4 if s < 0.4 else 0)), half * [0.5, 0.86][i], [16.0, 2.0][i], [1.5, 1.25][i], true)
+		var pull := s / 0.2 if s < 0.2 else maxf(0.0, 1.0 - (s - 0.2) / 0.12)
+		_mouse(p, "sling", Art.sheet("mice/sling").once("aim", pull), half * [0.5, 0.86][i], [16.0, 2.0][i], [1.5, 1.25][i], true)
 	for i in 3:
 		p.img_at(Art.things, "blob", half * [-0.12, 0.04, 0.2][i], 30.0 - (i % 2) * 5.0, 0.7)
 
@@ -237,7 +239,7 @@ func _l11(p: Pen) -> void:
 	_sit(p, -half * 0.58, -2.0, 1.08, o)
 	for i in 3:
 		var x := fposmod(t * 34.0 + i * road / 3.0, road) - half - 75.0
-		_mouse(p, "tin", "hp3_%d" % (int(t * 9.0 + i * 3) % 8), x, 30.0 - absf(sin(t * 7.0 + i)) * 4.0, 1.4)
+		_mouse(p, "tin", Art.sheet("mice/tin").loop("hp3", t * 1.0 + i * 0.37), x, 30.0 - absf(sin(t * 7.0 + i)) * 4.0, 1.4)
 	_call(p, "CLANK", half * 0.1, -58.0, 18.0, Color("d5e2ec"), 0.55)
 	_call(p, "CLANK", half * 0.66, -72.0, 15.0, Color("d5e2ec"), 0.55, 0.5)
 
@@ -266,7 +268,7 @@ func _l13(p: Pen) -> void:
 		p.push()
 		p.move([2.0, -2.0, 0.0][i], [97.0, 98.0, 94.0][i] + absf(sin(t * 5.0 + i * 2.0)) * -3.0)
 		p.size(1.16, 1.16)
-		p.img(Art.sheet("mice/" + String(["sling", "boing", "snap"][i])), "run_%d" % (int(t * 2.0 + i) % 2))
+		p.img(Art.sheet("mice/" + String(["sling", "boing", "snap"][i])), "ice")
 		p.pop()
 		call("_" + things[i], p)
 		for side in [-1.0, 1.0]:
@@ -437,8 +439,8 @@ func _l21(p: Pen) -> void:
 	var chew := sin(t * 11.0)
 	_mouse(p, "squeak", "run_0", half * 0.36 - 112.0 + chew, 20.0, 1.2)
 	_crumbs(p, half * 0.36 - 66.0, -8.0, 4, 26.0)
-	_mouse(p, "boing", "hop_1" if sin(t * 2.6) > 0.0 else "land_0", half * 0.36, -104.0 - maxf(0.0, sin(t * 2.6)) * 26.0, 1.05, false, 0.0, false)
-	_mouse(p, "chunk", "windup_2" if chew > 0.0 else "run_0", half * 0.84, 30.0, 1.12, true)
+	_mouse(p, "boing", Art.sheet("mice/boing").loop("hop", t * 1.91) if sin(t * 2.6) > 0.0 else "land_0", half * 0.36, -104.0 - maxf(0.0, sin(t * 2.6)) * 26.0, 1.05, false, 0.0, false)
+	_mouse(p, "chunk", Art.sheet("mice/chunk").once("windup", 0.3 + 0.3 * chew), half * 0.84, 30.0, 1.12, true)
 	var o := _look("focus", minf(fat, 1.0))
 	_sit(p, -half * 0.68, 10.0 - (0.5 + 0.5 * sin(t * 1.5)) * 26.0, 1.0, o)
 	_call(p, "MMM", half * 0.8, -72.0, 17.0, Color.WHITE, 0.45)
@@ -467,7 +469,7 @@ func _l23(p: Pen) -> void:
 	for i in 5:
 		var x := lerpf(-half * 0.86, half * 0.5, i / 4.0)
 		var k := 1.6 if i == 2 else 1.34
-		_mouse(p, kinds[i], ("windup_2" if sin(t * 8.0) > 0.0 else "run_0") if i == 2 else "run_0", x, -34.0 - absf(sin(t * 3.0 + i * 1.4)) * 4.0, k, i > 2, 0.0, false)
+		_mouse(p, kinds[i], Art.sheet("mice/chunk").once("windup", 0.3 + 0.3 * sin(t * 8.0)) if i == 2 else "run_0", x, -34.0 - absf(sin(t * 3.0 + i * 1.4)) * 4.0, k, i > 2, 0.0, false)
 	var a := -half * 1.1
 	var wide := half * 1.78
 	_shape(p, PackedVector2Array([Vector2(a, -46.0), Vector2(a + wide, -46.0), Vector2(a + wide, 18.0), Vector2(a, 18.0)]), Color("fff3df"))

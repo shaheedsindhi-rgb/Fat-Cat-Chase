@@ -164,7 +164,7 @@ func _who(p: Pen, id: String, x: float, y: float, k: float, rot := 0.0, flip := 
 
 func _squeak(p: Pen, x: float, y: float, k: float, speed: float, tag := "run") -> void:
 	p.oval(x, y + 2.0, 24.0 * k, 4.0 * k, SHADE)
-	p.img_at(Art.sheet("mice/squeak"), "%s_%d" % [tag, int(fposmod(t * speed + x * 0.013, 1.0) * 8.0) % 8], x, y, k)
+	p.img_at(Art.sheet("mice/squeak"), Art.sheet("mice/squeak").loop(tag, t * speed + x * 0.013), x, y, k)
 
 func _stars(p: Pen, x: float, y: float, wide: float) -> void:
 	for i in 3:
@@ -221,7 +221,7 @@ func _heist(p: Pen) -> void:
 	var bump := absf(sin(t * 7.0)) * -2.0
 	p.oval(24.0, 4.0, 52.0, 7.0, SHADE)
 	_shine(p, 24.0, -46.0, 0.75)
-	_who(p, "push_%d" % (int(t * 11.0) % 8), -58.0, 0.0, 1.0)
+	_who(p, _cast.loop("push", t * 1.375), -58.0, 0.0, 1.0)
 	p.oval(-58.0, 3.0, 50.0, 6.0, SHADE)
 	p.img_at(_cast, "face", 24.0, -47.0 + bump, 1.0, t * 1.6)
 	_squeak(p, 128.0, 6.0, 1.15, 2.4)

@@ -3,8 +3,10 @@ extends Node
 ## second copy in case the first one is ever damaged.
 
 const D = preload("res://game/data.gd")
+const Board = preload("res://game/board.gd")
 const PATH := "user://fat_cat_chase.save"
 const COPY := "user://fat_cat_chase.backup"
+const FEAST_AFTER := 2            ## the level that opens Midnight feast: 1-3
 
 signal changed ## treats or anything the menus show
 
@@ -26,6 +28,9 @@ var fat := 0.12
 var pets := 0
 var feast_best := 0
 var feast_runs := 0
+var scores: Dictionary = {}       ## level number -> best score
+var board: Array = []             ## the leaderboard of this phone, see board.gd
+var player := ""                  ## whose turn it is
 var totals: Dictionary = {}
 var settings: Dictionary = {}
 var seen_at := 0.0
@@ -55,22 +60,30 @@ func reset() -> void:
 	pets = 0
 	feast_best = 0
 	feast_runs = 0
+	scores = {}
+	board = []
+	player = ""
 	totals = {"caught": 0.0, "taps": 0.0, "air": 0.0, "plays": 0.0, "heaviest": 4.0}
 	settings = {"music": true, "sound": true, "buzz": true, "hold": false, "shake": true, "swap": false}
 	seen_at = Time.get_unix_time_from_system()
 
-## Keeps the sound and control choices, clears everything else.
+## Clears the game, but keeps the sound and control choices and the
+## leaderboard: other people's scores are on there too.
 func start_over() -> void:
 	var keep := settings.duplicate()
+	var names := board
+	var who := player
 	reset()
 	settings = keep
+	board = names
+	player = who
 	commit()
 	changed.emit()
 
 func to_dict() -> Dictionary:
 	return {"v": 1, "treats": treats, "stars": stars, "fails": fails, "training": training, "helpers": helpers, "toys": toys, "toy": toy,
 		"mods": mods, "owned": owned, "wear": wear, "dex": dex, "met": met, "new_mice": new_mice, "tips": tips, "fat": fat, "pets": pets,
-		"feast_best": feast_best, "feast_runs": feast_runs, "totals": totals, "settings": settings, "seen_at": seen_at}
+		"feast_best": feast_best, "feast_runs": feast_runs, "scores": scores, "board": board, "player": player, "totals": totals, "settings": settings, "seen_at": seen_at}
 
 static func _num(v: Variant, fallback: float, lo := 0.0, hi := 1.0e15) -> float:
 	if (v is float or v is int) and is_finite(float(v)):
@@ -129,12 +142,27 @@ func from_dict(raw: Dictionary) -> void:
 		if met.has(id) and _list(raw.get("new_mice")).has(id):
 			new_mice.append(id)
 	for k: Variant in _dict(raw.get("tips")):
-		if k is String and k.length() <= 16 and tips.size() < 40:
+		if k is String and k.length() <= 16 and tips.size() < 120:
 			tips[k] = 1
 	fat = _num(raw.get("fat"), 0.12, 0.0, 2.4)
 	pets = int(_num(raw.get("pets"), 0.0, 0.0, 999.0))
 	feast_best = int(_num(raw.get("feast_best"), 0.0))
 	feast_runs = int(_num(raw.get("feast_runs"), 0.0))
+	for i in D.LEVEL_COUNT:
+		var n := int(_num(_dict(raw.get("scores")).get(str(i), _dict(raw.get("scores")).get(i)), 0.0, 0.0, 1.0e9))
+		if n > 0 and stars.has(i):
+			scores[i] = n
+	for row: Variant in _list(raw.get("board")):
+		var r := _dict(row)
+		var who: String = Board.clean(r.n) if r.get("n") is String else ""
+		var n := int(_num(r.get("s"), 0.0, 0.0, 1.0e9))
+		if who == "" or n < 1 or board.size() >= Board.KEEP or board.any(func(b: Dictionary) -> bool: return Board.same(b.n, who)):
+			continue
+		var fur: Variant = r.get("f")
+		board.append({"n": who, "s": n, "w": int(_num(r.get("w"), 0.0, 0.0, 9999.0)), "c": int(_num(r.get("c"), 0.0, 0.0, 99999.0)), "x": int(_num(r.get("x"), 1.0, 1.0, 99.0)),
+			"f": fur if fur is String and D.WARDROBE.fur.items.has(fur) else "marmalade"})
+	if raw.get("player") is String:
+		player = Board.clean(raw.player)
 	for k: String in totals:
 		totals[k] = _num(_dict(raw.get("totals")).get(k), totals[k])
 	for k: String in settings:
@@ -203,8 +231,9 @@ func next_level() -> int:
 func all_done() -> bool:
 	return stars.size() >= D.LEVEL_COUNT
 
+## The endless mode opens early: after three levels you know every button.
 func feast_open() -> bool:
-	return stars_of(4) > 0
+	return stars_of(FEAST_AFTER) > 0
 
 func total_stars() -> int:
 	var n := 0

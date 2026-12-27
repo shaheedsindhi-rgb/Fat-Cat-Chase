@@ -58,38 +58,56 @@ const TRAITS := {
 ## waves: mice separated by | come one after another, mice separated by a
 ## comma come together. "dash+swift" is a Dash with the Swift trait.
 const WORLDS := [
-	{"id": "kitchen", "name": "Crumb Kitchen", "mult": 1.0, "grav": 1.0, "props": ["pot", "carton", "banana"], "loot": "pothelm", "levels": [
+	{"id": "kitchen", "name": "Crumb Kitchen", "mult": 1.0, "grav": 1.0, "props": ["pot", "carton", "banana"], "high": "pan", "loot": "pothelm", "levels": [
 		{"name": "First crumbs", "waves": "squeak|squeak|squeak|squeak|squeak", "obs": 0.0},
 		{"name": "Mind the pots", "waves": "squeak|dash|squeak|dash|squeak|dash", "obs": 0.55},
 		{"name": "Oh, snap", "waves": "squeak|snap|dash|snap|squeak|dash|snap", "obs": 0.5, "snack": 4},
-		{"name": "Second helping", "waves": "dash|chunk|snap|squeak,squeak|chunk|dash|snap,squeak", "obs": 0.6, "snack": 4},
+		{"name": "Second helping", "waves": "dash|chunk|snap|squeak,squeak|chunk|dash|snap,squeak", "obs": 0.6, "snack": 4, "twist": "spill"},
 		{"name": "Big Cheddar", "waves": "squeak|snap|dash|chunk|cheddar", "obs": 0.5, "snack": 4, "boss": true}]},
-	{"id": "garden", "name": "Wild Garden", "mult": 1.7, "grav": 1.0, "props": ["flowerpot", "gnome", "can"], "loot": "goggles", "levels": [
-		{"name": "Spring heels", "waves": "squeak|boing|dash|boing|snap|squeak,boing|chunk|boing", "obs": 0.65, "snack": 4},
+	{"id": "garden", "name": "Wild Garden", "mult": 1.7, "grav": 1.0, "props": ["flowerpot", "gnome", "can"], "high": "hive", "loot": "goggles", "levels": [
+		{"name": "Spring heels", "waves": "squeak|boing|dash|boing|snap|squeak,boing|chunk|boing", "obs": 0.65, "snack": 4, "twist": "springs"},
 		{"name": "Molehills", "waves": "dig|snap|dig|boing|dig,squeak|chunk|dash|dig", "obs": 0.65, "snack": 4},
-		{"name": "Up, up and away", "waves": "float|squeak|float|dig|float,dash|snap|boing|float", "obs": 0.65, "snack": 4},
+		{"name": "Up, up and away", "waves": "float|squeak|float|dig|float,dash|snap|boing|float", "obs": 0.65, "snack": 4, "twist": "breeze"},
 		{"name": "Food fight", "waves": "sling|boing|sling|float|chunk|sling,dig|dash|sling", "obs": 0.7, "snack": 4},
 		{"name": "Baroness Burrow", "waves": "boing|sling|float|dig|baroness", "obs": 0.5, "snack": 4, "boss": true}]},
-	{"id": "roofs", "name": "Moonlit Roofs", "mult": 2.8, "grav": 1.0, "props": ["chimney", "vent", "crate"], "loot": "headband", "levels": [
+	{"id": "roofs", "name": "Moonlit Roofs", "mult": 2.8, "grav": 1.0, "props": ["chimney", "vent", "crate"], "high": "bat", "loot": "headband", "levels": [
 		{"name": "Smoke signals", "waves": "ninja|dash|ninja|boing|snap|ninja,squeak|float|sling|ninja", "obs": 0.7, "snack": 5},
 		{"name": "Tin hats", "waves": "tin|ninja|float|tin|dash,dash|sling|tin|chunk", "obs": 0.75, "snack": 4},
-		{"name": "Full moon", "waves": "dash+swift|float|ninja|gold|sling|boing,boing|tin|dig|snap+swift", "obs": 0.75, "snack": 5},
-		{"name": "Laundry day", "waves": "snap,ninja|tin|float+rich|sling|ninja|dig|chunk+swift|gold|boing,sling|tin", "obs": 0.8, "snack": 5},
+		{"name": "Full moon", "waves": "dash+swift|float|ninja|gold|sling|boing,boing|tin|dig|snap+swift", "obs": 0.75, "snack": 5, "twist": "moon"},
+		{"name": "Laundry day", "waves": "snap,ninja|tin|float+rich|sling|ninja|dig|chunk+swift|gold|boing,sling|tin", "obs": 0.8, "snack": 5, "twist": "laundry"},
 		{"name": "Shadow Squeak", "waves": "ninja|tin|sling|boing+swift|shadow", "obs": 0.5, "snack": 4, "boss": true}]},
-	{"id": "sewer", "name": "Slime Sewers", "mult": 4.4, "grav": 1.0, "props": ["barrel", "pipe", "slime"], "loot": "crown", "levels": [
-		{"name": "Boo!", "waves": "boo|dash|boo|snap|boo,squeak|sling|boo|tin|boo+swift", "obs": 0.75, "snack": 5},
-		{"name": "Slime time", "waves": "sling|dig|boo|tin|float|ninja|boo,boing|chunk|dash+swift", "obs": 0.8, "snack": 5},
+	{"id": "sewer", "name": "Slime Sewers", "mult": 4.4, "grav": 1.0, "props": ["barrel", "pipe", "slime"], "high": "tyre", "loot": "crown", "levels": [
+		{"name": "Boo!", "waves": "boo|dash|boo|snap|boo,squeak|sling|boo|tin|boo+swift", "obs": 0.75, "snack": 5, "twist": "dark"},
+		{"name": "Slime time", "waves": "sling|dig|boo|tin|float|ninja|boo,boing|chunk|dash+swift", "obs": 0.8, "snack": 5, "twist": "slime"},
 		{"name": "Bad plumbing", "waves": "snap+swift|boo|dash,dash|tin+rich|boing|sling|gold|boo|ninja|dig+tough", "obs": 0.85, "snack": 5},
-		{"name": "The deep end", "waves": "chunk+tough|ninja+swift|boo|float,sling|tin|dig+rich|boo+swift|snap,dash|boing+tiny|tin", "obs": 0.85, "snack": 5},
+		{"name": "The deep end", "waves": "chunk+tough|ninja+swift|boo|float,sling|tin|dig+rich|boo+swift|snap,dash|boing+tiny|tin", "obs": 0.85, "snack": 5, "twist": "crowd"},
 		{"name": "The Rat King", "waves": "boo|tin|sling|snap+swift|king", "obs": 0.45, "snack": 4, "boss": true}]},
-	{"id": "moon", "name": "Cheese Moon", "mult": 6.8, "grav": 0.62, "props": ["cheeserock", "crater", "dish"], "loot": "spacehelm", "levels": [
+	{"id": "moon", "name": "Cheese Moon", "mult": 6.8, "grav": 0.62, "props": ["cheeserock", "crater", "dish"], "high": "ufo", "loot": "spacehelm", "levels": [
 		{"name": "One small step", "waves": "boing|float|dash+swift|boing,boing|dig|ninja|boing+rich|chunk|float,snap", "obs": 0.75, "snack": 5},
-		{"name": "Crater hop", "waves": "tin|boo|float+swift|sling|chunk+tough|ninja|gold|dig|boo,dash|tin+rich", "obs": 0.8, "snack": 5},
-		{"name": "The dark side", "waves": "boo,boo|snap+swift|ninja+tough|tin|float,float|dash+tiny|sling+rich|boo|dig,sling|chunk+swift", "obs": 0.85, "snack": 5},
-		{"name": "Last supper", "waves": "chunk,snap|boing+swift|tin+tough|ninja,boo|gold|dig+swift|sling,float|chunk+rich|dash+swift,squeak+tiny|tin", "obs": 0.9, "snack": 5},
+		{"name": "Crater hop", "waves": "tin|boo|float+swift|sling|chunk+tough|ninja|gold|dig|boo,dash|tin+rich", "obs": 0.8, "snack": 5, "twist": "craters"},
+		{"name": "The dark side", "waves": "boo,boo|snap+swift|ninja+tough|tin|float,float|dash+tiny|sling+rich|boo|dig,sling|chunk+swift", "obs": 0.85, "snack": 5, "twist": "dark"},
+		{"name": "Last supper", "waves": "chunk,snap|boing+swift|tin+tough|ninja,boo|gold|dig+swift|sling,float|chunk+rich|dash+swift,squeak+tiny|tin", "obs": 0.9, "snack": 5, "twist": "spill"},
 		{"name": "Mecha Mouse", "waves": "ninja|tin+swift|sling|boo|mecha", "obs": 0.4, "snack": 4, "boss": true}]},
 ]
 const LEVEL_COUNT := 25
+
+## What makes one level different from its neighbours. Its card says so, and
+## it is called out at the start. `mod` is the modifier that does the same.
+const TWISTS := {
+	"spill": {"name": "Treats everywhere", "text": "Somebody dropped the whole biscuit tin.", "icon": "belly"},
+	"springs": {"name": "Double jump", "text": "Jump again while you are in the air.", "icon": "jump"},
+	"breeze": {"name": "Strong breeze", "text": "Everything floats, and so do you.", "icon": "floaty", "mod": "floaty"},
+	"moon": {"name": "Full moon", "text": "Zoomies come twice as fast tonight.", "icon": "catnip"},
+	"laundry": {"name": "Washing day", "text": "Shirts hang low over the roofs. Stay down.", "icon": "clutter"},
+	"dark": {"name": "Lights out", "text": "You only see what your torch sees.", "icon": "dark", "mod": "dark"},
+	"slime": {"name": "Slime everywhere", "text": "It doesn't hurt. It does slow you down.", "icon": "sticky"},
+	"crowd": {"name": "Rush hour", "text": "An extra mouse joins every other wave.", "icon": "crowd", "mod": "crowd"},
+	"craters": {"name": "Full of holes", "text": "Craters all over, and they are slippery.", "icon": "clutter"},
+}
+## The share of a level's par that earns the second and the third star.
+const STAR_2 := 0.7
+const STAR_3 := 1.7
+const STAR_3_BOSS := 1.2
 
 ## The owner's reward: the more rats you bring home, the better it gets.
 const REWARDS := [
@@ -124,7 +142,7 @@ const MODIFIERS := {
 	"mirror": {"name": "Mirror world", "bonus": 0.2, "need": 10, "text": "Everything runs the other way."},
 	"crowd": {"name": "Rush hour", "bonus": 0.4, "need": 12, "text": "An extra mouse joins every other wave."},
 	"tough": {"name": "Hard hats", "bonus": 0.5, "need": 14, "text": "Every mouse takes one more bite."},
-	"onelife": {"name": "Last life", "bonus": 0.6, "need": 16, "text": "One escape and it's over."},
+	"onelife": {"name": "One heart", "bonus": 0.6, "need": 16, "text": "One escape or two bumps and it's over."},
 }
 
 ## Snacks are offered three at a time in the middle of a level.
@@ -198,7 +216,13 @@ const PROPS := {
 	"chimney": {"w": 46.0, "h": 48.0}, "vent": {"w": 50.0, "h": 34.0}, "crate": {"w": 46.0, "h": 46.0},
 	"barrel": {"w": 44.0, "h": 50.0}, "pipe": {"w": 58.0, "h": 34.0}, "slime": {"w": 68.0, "h": 10.0, "kind": "goo"},
 	"cheeserock": {"w": 54.0, "h": 42.0}, "crater": {"w": 62.0, "h": 8.0, "kind": "slip"}, "dish": {"w": 46.0, "h": 48.0},
+	# these hang down from above
+	"pan": {"w": 52.0, "h": 70.0, "kind": "high"}, "hive": {"w": 50.0, "h": 60.0, "kind": "high"}, "bat": {"w": 48.0, "h": 60.0, "kind": "high"},
+	"wash": {"w": 54.0, "h": 78.0, "kind": "high"},
+	"tyre": {"w": 56.0, "h": 60.0, "kind": "high"}, "ufo": {"w": 66.0, "h": 44.0, "kind": "high"},
 }
+const HIGH_UP := 128.0        ## how far off the floor the hanging things end
+const HIGH_FREE := 42.0       ## a cat lower than this passes under them
 
 
 ## The numbers one chase runs on, before snacks picked up on the way.
@@ -229,7 +253,29 @@ class Stats:
 	var smash := false
 	var dark := false
 	var mirror := false
+	var spill := false        ## treats all over the floor
+	var hang := false         ## washing everywhere
+	var only := ""            ## mostly this one kind of obstacle
 
+
+## Every failed try makes the next one a little kinder, so nobody stays stuck.
+static func go_easy(s: Stats, fails: int) -> void:
+	s.mouse *= 1.0 - 0.045 * mini(4, fails)
+	if s.lives > 1:
+		@warning_ignore("integer_division")
+		s.lives += mini(2, fails / 2)
+
+static func apply_twist(s: Stats, id: String) -> void:
+	match id:
+		"spill": s.spill = true
+		"springs": s.jumps = maxi(2, s.jumps)
+		"breeze": s.grav *= 0.6
+		"moon": s.zoom_tap *= 2.0
+		"laundry": s.hang = true
+		"dark": s.dark = true
+		"slime": s.only = "slime"
+		"crowd": s.crowd = true
+		"craters": s.only = "crater"
 
 static func make_stats(training: Dictionary, helpers: Dictionary, mods: Array) -> Stats:
 	var s := Stats.new()
@@ -326,8 +372,31 @@ static func level(i: int) -> Dictionary:
 	var waves: Array = []
 	for part in String(raw.waves).split("|"):
 		waves.append(Array(part.split(",")))
+	var best := par(waves)
 	return {"i": i, "w": w, "n": n, "id": "%d-%d" % [w + 1, n + 1], "name": raw.name, "waves": waves, "obs": raw.obs,
-		"snack": raw.get("snack", -1), "boss": raw.get("boss", false), "spd": 212.0 + 12.5 * i}
+		"snack": raw.get("snack", -1), "boss": raw.get("boss", false), "spd": 212.0 + 12.5 * i, "twist": raw.get("twist", ""),
+		"tricks": clampf((i - 2) / 20.0, 0.0, 1.0), "stars": [1, tidy(best * STAR_2), tidy(best * (STAR_3 if not raw.get("boss", false) else STAR_3_BOSS))]}
+
+## The points for catching everyone in a row on the ground, without extras.
+static func par(waves: Array) -> float:
+	var sum := 0.0
+	var combo := 1
+	for wave: Array in waves:
+		for code: String in wave:
+			var parts := code.split("+")
+			var m: Dictionary = MICE[parts[0]]
+			var tr: Dictionary = TRAITS[parts[1]] if parts.size() > 1 else {}
+			if parts[0] == "gold":
+				continue
+			var hp: int = m.hp + tr.get("hp", 0)
+			sum += combo * (float(m.val) * float(tr.get("val", 1.0)) * 10.0 + (hp - 1) * (50.0 if m.get("boss", false) else 20.0))
+			combo = mini(10, combo + 1)
+	return sum
+
+## Round numbers are easier to aim for.
+static func tidy(n: float) -> int:
+	var step := 10.0 if n < 500.0 else (50.0 if n < 3000.0 else 100.0)
+	return int(roundf(n / step) * step)
 
 ## Short numbers: 950, 1.2K, 3.4M.
 static func fmt(n: float) -> String:
@@ -347,6 +416,23 @@ static func fmt(n: float) -> String:
 	var p := pow(10.0, digits)
 	var text := ("%.2f" if digits == 2 else "%.1f") % (floorf(n * p + 0.000001) / p)
 	return text.rstrip("0").rstrip(".") + units[i]
+
+## The whole number, with commas: 12,345.
+static func comma(n: int) -> String:
+	var s := str(n)
+	var at := s.length() - 3
+	while at > (1 if n < 0 else 0):
+		s = s.insert(at, ",")
+		at -= 3
+	return s
+
+## 1st, 2nd, 3rd, 4th.
+static func nth(n: int) -> String:
+	var tail := "th"
+	@warning_ignore("integer_division")
+	if (n / 10) % 10 != 1:
+		tail = {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+	return str(n) + tail
 
 static func fmt_time(seconds: float) -> String:
 	var m := int(seconds / 60.0)

@@ -40,8 +40,8 @@ func _fill() -> void:
 	run.custom_minimum_size.y = 196.0
 	run.clip_contents = true
 	var tin := chosen == "tin"
-	for i in 8:
-		run.frames.append(("hp3_%d" if tin else ("float_%d" if chosen == "float" else "run_%d")) % i)
+	run.tag = "hp3" if tin else ("float" if chosen == "float" else "run")
+	run.pace = {"float": 1.91, "boo": 1.43}.get(chosen, 1.6 if boss else 2.1)
 	_show.add_child(run)
 	var v := Kit.vbox(2)
 	var top := Kit.hbox(8)

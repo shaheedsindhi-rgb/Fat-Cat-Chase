@@ -32,6 +32,8 @@ class Look:
 	var tail := 0.0
 	var paws_up := false
 	var bare := false     ## leave the clothes off (used for the speed ghosts)
+	var wag := NAN        ## how far the tail has swung. Its speed changes with the cat's, so whoever moves the cat adds it up
+	var spin := NAN       ## the same for a propeller
 
 
 ## The size of things for a given fatness.
@@ -77,7 +79,7 @@ static func _head(p: Pen, s: Art.Sheet, o: Look, tag: String, sway: float) -> vo
 	var w := Art.sheet("cat/wear")
 	if not o.bare and o.neck != "none" and o.neck != "cape":
 		if o.neck == "scarf":
-			p.img(w, "neck_scarf_%d" % _loop(4, o.t * 1.3) if sway > 0.35 else "neck_scarf_rest")
+			p.img(w, w.loop("neck_scarf", o.t * 1.273) if sway > 0.35 else "neck_scarf_rest")
 		else:
 			p.img(w, "neck_%s_0" % o.neck)
 	p.push()
@@ -91,10 +93,10 @@ static func _head(p: Pen, s: Art.Sheet, o: Look, tag: String, sway: float) -> vo
 	if o.hat != "none":
 		var n := 0
 		match o.hat:
-			"santa", "wizard": n = clampi(roundi(sway * 2.0 + sin(o.t * 5.0) * 0.4), 0, 2)
-			"bow": n = 1 if sway > 0.5 else 0
-			"beanie": n = _loop(3, o.t * (2.0 + 5.0 * sway))
-			"headband": n = _loop(4, o.t * 1.5)
+			"santa", "wizard": n = clampi(roundi((sway + sin(o.t * 5.0) * 0.2) * 8.0), 0, 8)
+			"bow": n = clampi(roundi((sway + sin(o.t * 6.0) * 0.12) * 4.0), 0, 4)
+			"beanie": n = _loop(3, o.spin if is_finite(o.spin) else o.t * (2.0 + 5.0 * sway))
+			"headband": n = _loop(12, o.t * 1.432)
 		p.push()
 		p.move(2.5 if tag == "s" else 0.0, 0.0)
 		p.img(w, "hat_%s_%d" % [o.hat, n])
@@ -136,8 +138,9 @@ static func draw_run(p: Pen, o: Look) -> void:
 	var a := PI + lerpf(0.95, 0.42, run) + o.tail + (0.5 if o.mood == "scared" else 0.0)
 	var at := Vector2(-rx * 0.9, cy - ry * 0.12)
 	var tail := PackedVector2Array([at + Vector2(6.0, 2.0), at])
+	var wag := o.wag if is_finite(o.wag) else o.t * lerpf(2.4, 13.0, run)
 	for i in 9:
-		a += (0.02 if run > 0.3 else 0.13) + sin(o.t * lerpf(2.4, 13.0, run) - i * 0.6) * lerpf(0.1, 0.15, run)
+		a += lerpf(0.13, 0.02, clampf(run * 2.5, 0.0, 1.0)) + sin(wag - i * 0.6) * lerpf(0.1, 0.15, run)
 		at += Vector2(cos(a), sin(a)) * (5.6 + f)
 		tail.append(at)
 	_draw_tail(p, s, tail, 10.0 + (8.0 if o.mood == "scared" else 0.0))
@@ -164,7 +167,7 @@ static func draw_run(p: Pen, o: Look) -> void:
 		p.push()
 		p.move(0.0, cy)
 		p.size(rx / 50.0, ry / 40.0)
-		p.img(Art.things, "cape_%d" % _loop(4, o.t * 1.75))
+		p.img(Art.things, Art.things.loop("cape", o.t * 1.75))
 		p.pop()
 
 	# head

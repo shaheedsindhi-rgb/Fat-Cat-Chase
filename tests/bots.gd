@@ -1,23 +1,27 @@
 extends SceneTree
-## Bot players for checking balance and hunting bugs. Run with:
-##   godot --headless --path . --script res://tests/bots.gd -- [quick|campaign|fuzz]
+## Test players for checking balance and hunting bugs. Run with:
+##   godot --headless --path . --script res://tests/bots.gd -- [table|campaign|feast|fuzz]
 
 const D = preload("res://game/data.gd")
 const Chase = preload("res://game/chase.gd")
 const Bot = preload("res://tests/bot.gd")
+## name, taps a second, skill
+const PEOPLE := [["slow", 3.4, 0.45], ["average", 5.2, 0.65], ["good", 6.8, 0.85], ["two thumbs", 10.0, 0.8]]
 
-func play(level: int, stats: D.Stats, toy: String, lv: int, seed_: int, rate: float, skill: float, dt := 1.0 / 60.0, longest := 900.0) -> Dictionary:
+func play(level: int, stats: D.Stats, toy: String, lv: int, seed_: int, rate: float, skill: float, dt := 1.0 / 60.0, longest := 900.0, other: RefCounted = null) -> Dictionary:
 	var g := Chase.new(level, stats, toy, lv, seed_)
-	var b := Bot.new()
-	b.rate = rate
-	b.skill = skill
+	var b: RefCounted = other if other != null else Bot.new()
+	if other == null:
+		b.rate = rate
+		b.skill = skill
 	b.rng.seed = seed_ * 7919 + 13
 	var t := 0.0
 	var bad := ""
+	var why := ""
 	while g.phase != "done" and t < longest:
 		if g.phase == "snack":
 			g.choose_snack(g.offered[b.rng.randi() % g.offered.size()])
-		var do := b.decide(g, dt)
+		var do: Dictionary = b.decide(g, dt)
 		for i in do.taps:
 			g.tap()
 		if do.toy:
@@ -25,62 +29,104 @@ func play(level: int, stats: D.Stats, toy: String, lv: int, seed_: int, rate: fl
 		if do.jump:
 			g.jump()
 		g.step(dt)
+		for e: Dictionary in g.events:
+			if e.type == "bonk":
+				var k: String = e.kind if e.kind != "prop" else ("high" if e.what.type == "high" else "prop")
+				b.hit_by[k] = b.hit_by.get(k, 0) + 1
+			elif e.type == "lost":
+				why = e.why
 		g.events.clear()
 		t += dt
 		if not (is_finite(g.cat.x) and is_finite(g.cat.v) and is_finite(g.cat.h)):
 			bad = "NaN"
 			break
-		if g.mice.size() > 12 or g.props.size() > 40 or g.pickups.size() > 200 or g.hazards.size() > 60 or g.shots.size() > 20:
+		if g.mice.size() > 12 or g.props.size() > 60 or g.pickups.size() > 240 or g.hazards.size() > 60 or g.shots.size() > 20:
 			bad = "too many things: mice %d props %d pickups %d hazards %d shots %d" % [g.mice.size(), g.props.size(), g.pickups.size(), g.hazards.size(), g.shots.size()]
+			break
+		if g.health < 0 or g.health > g.health_max or g.combo < 1 or g.combo > (Chase.TOP_COMBO if level >= 0 else Chase.FEAST_COMBO):
+			bad = "hearts %d of %d, multiplier %d" % [g.health, g.health_max, g.combo]
 			break
 	if g.phase != "done" and bad.is_empty() and level >= 0:
 		bad = "never ended: %s wave %d" % [g.phase, g.wave_no]
-	return {"g": g, "r": g.result(), "t": t, "bad": bad}
+	return {"g": g, "r": g.result(), "t": t, "bad": bad, "why": why, "hits": b.hit_by}
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
-	var mode := args[0] if args.size() > 0 else "quick"
-	match mode:
-		"quick": quick()
-		"campaign": campaign()
-		"fuzz": fuzz()
-		"feast": feast()
+	call(args[0] if args.size() > 0 else "table")
 	quit()
 
-func quick() -> void:
-	for rate: float in [3.2, 4.5, 6.5]:
-		var line := "%.1f taps/s, no upgrades: " % rate
+## What someone who shops sensibly has bought by the time they reach a level.
+func _outfit(level: int) -> Array:
+	var training := {}
+	for id: String in D.TRAINING:
+		training[id] = mini(D.TRAINING[id].max, int(level * {"paws": 0.55, "legs": 0.5, "lungs": 0.45, "belly": 0.35, "pounce": 0.25, "toys": 0.25}[id]))
+	return [training, {"kitten": mini(10, level / 3)}, D.TOY_ORDER[mini(4, level / 5)], 1 + level / 8]
+
+## Every level, every kind of player: how it ends the first time round.
+func table() -> void:
+	var args := OS.get_cmdline_user_args()
+	for who: Array in PEOPLE if args.size() < 2 else [PEOPLE[int(args[1])]]:
+		var share := ""
+		var clear := ""
+		var stars := ""
+		var hits := ""
+		var secs := ""
+		var lost := {}
+		var hit_by := {}
+		var all := 0.0
 		for lv in D.LEVEL_COUNT:
-			var stars := 0
-			for s in 6:
-				var o := play(lv, D.make_stats({}, {}, []), "yarn", 1, s * 31 + lv, rate, 0.75)
-				stars += o.r.stars
+			var fit := _outfit(lv)
+			var won := 0
+			var st := 0.0
+			var bonks := 0.0
+			var time := 0.0
+			var ratio: Array = []
+			for s in 16:
+				var o := play(lv, D.make_stats(fit[0], fit[1], []), fit[2], fit[3], s * 31 + lv, who[1], who[2])
 				if o.bad != "":
 					print("PROBLEM level ", lv, ": ", o.bad)
-			line += "%.1f " % (stars / 6.0)
-		print(line)
+				won += 1 if o.r.cleared else 0
+				if o.r.cleared:
+					ratio.append(o.r.score / D.par(D.level(lv).waves))
+				st += o.r.stars
+				bonks += o.r.bonks
+				time += o.t
+				if o.why != "":
+					lost[o.why] = lost.get(o.why, 0) + 1
+				for k: String in o.hits:
+					hit_by[k] = hit_by.get(k, 0) + o.hits[k]
+			ratio.sort()
+			share += " %.1f" % (ratio[ratio.size() / 2] if ratio.size() > 0 else 0.0)
+			clear += "%4d" % (won * 100 / 16)
+			stars += "%4.1f" % (st / maxf(1.0, won))
+			hits += "%4.1f" % (bonks / 16.0)
+			secs += "%4d" % int(time / 16.0)
+			all += time / 16.0
+		print("%s, %.1f taps a second\n  cleared %%  %s\n  stars      %s\n  of par     %s\n  bumps      %s\n  seconds    %s   together %d min\n  lost to %s, bumped by %s" % [who[0], who[1], clear, stars, share, hits, secs, int(all / 60.0), lost, hit_by])
 
 func campaign() -> void:
-	for who: Array in [[3.2, 0.6], [4.5, 0.72], [6.5, 0.88]]:
+	var args := OS.get_cmdline_user_args()
+	for who: Array in PEOPLE if args.size() < 2 else [PEOPLE[int(args[1])]]:
 		var treats := 0
 		var training := {}
 		var helpers := {}
 		var toys := {"yarn": 1}
 		var toy := "yarn"
 		var total := 0.0
-		var out := "%.1f taps/s dodges %d%%\n  tries " % [who[0], who[1] * 100]
+		var out := "%s, %.1f taps/s\n  tries " % [who[0], who[1]]
 		var stars := "  stars "
 		var lens := "  secs  "
+		var sum := 0
 		for lv in D.LEVEL_COUNT:
 			var tries := 0
-			while tries < 15:
+			while tries < 25:
 				tries += 1
 				var s := D.make_stats(training, helpers, [])
-				s.mouse *= 1.0 - minf(0.2, 0.05 * (tries - 1))
-				var o := play(lv, s, toy, toys[toy], 1000 + lv * 37 + tries, who[0], who[1])
+				D.go_easy(s, tries - 1)
+				var o := play(lv, s, toy, toys[toy], 1000 + lv * 37 + tries, who[1], who[2])
 				if o.bad != "":
 					print("PROBLEM level ", lv, ": ", o.bad)
-				total += o.t + 14.0
+				total += o.t + 16.0
 				treats += o.r.treats + o.r.reward + int(D.idle_per_minute(helpers) * (o.t + 14.0) / 60.0)
 				while true: # shop: whatever is cheapest for its worth
 					var best := []
@@ -109,10 +155,11 @@ func campaign() -> void:
 							toy = id
 				if o.r.cleared:
 					stars += "%d " % o.r.stars
+					sum += o.r.stars
 					lens += "%d " % int(o.t)
 					break
 			out += "%d " % tries
-		print(out, "\n", stars, "\n", lens, "\n  whole game %d min, upgrades %s %s, toy %s" % [int(total / 60.0), training, helpers, toy])
+		print(out, "\n", stars, " = ", sum, "\n", lens, "\n  whole game %d min, upgrades %s %s, toy %s" % [int(total / 60.0), training, helpers, toy])
 
 func fuzz() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -135,32 +182,69 @@ func fuzz() -> void:
 		var o := play(level, D.make_stats(training, helpers, mods), toy, rng.randi_range(1, 5), rng.randi(), rng.randf_range(0.0, 14.0), rng.randf(), [1.0 / 120.0, 1.0 / 60.0, 1.0 / 30.0][rng.randi() % 3], 240.0 if level < 0 else 600.0)
 		runs += 1
 		var r: Dictionary = o.r
-		if o.bad == "" and (r.caught > r.total or r.reward < 0 or r.treats < 0 or r.fat > 2.41 or (r.cleared and r.stars < 1)):
+		if o.bad == "" and (r.caught > r.total or r.reward < 0 or r.treats < 0 or r.score < 0 or r.fat > 2.41 or (r.cleared and r.stars < 1)):
 			o.bad = "odd result %s" % [r]
 		if o.bad != "":
 			problems += 1
 			print("PROBLEM level %d toy %s mods %s: %s" % [level, toy, mods, o.bad])
 	print("fuzz: %d random games, %d problems" % [runs, problems])
 
-## How long does Midnight feast last, for beginners and for experts?
+## How long does the endless mode last, and what does it score?
 func feast() -> void:
-	for lv: int in [2, 6, 12, 20]:
-		var training := {}
-		for id: String in D.TRAINING:
-			training[id] = mini(D.TRAINING[id].max, lv)
-		var line := "training %2d: " % lv
-		for rate: float in [3.2, 4.6, 6.5]:
-			var secs := 0.0
+	for lv: int in [0, 3, 8, 16, 24]:
+		var fit := _outfit(lv)
+		var line := "outfit of level %2d: " % lv
+		for who: Array in PEOPLE:
+			var secs: Array = []
+			var scores: Array = []
 			var waves := 0
-			var got := 0
-			var most := 0.0
-			for s in 6:
-				var o := play(-1, D.make_stats(training, {"kitten": lv / 2, "gang": lv / 3}, []), "yarn", 1 + lv / 5, 77 + s, rate, 0.75, 1.0 / 60.0, 1800.0)
-				secs += o.t / 6.0
-				most = maxf(most, o.t)
+			var combo := 0
+			for s in 15:
+				var o := play(-1, D.make_stats(fit[0], fit[1], []), fit[2], fit[3], 77 + s, who[1], who[2], 1.0 / 60.0, 1800.0)
+				secs.append(o.t)
+				scores.append(o.r.score)
 				waves += o.r.waves
-				got += o.r.caught
+				combo += o.r.combo
 				if o.bad != "":
 					print("PROBLEM ", o.bad)
-			line += "| %.1f taps/s: %4.0f s (most %4.0f), wave %2d, %3d caught " % [rate, secs, most, waves / 6, got / 6]
+			secs.sort()
+			scores.sort()
+			line += "| %s: %3.0f s (longest %4.0f), wave %2d, score %d (best %d), x%.1f " % [who[0], secs[7], secs[14], waves / 15, scores[7], scores[14], combo / 15.0]
 		print(line)
+
+## Somebody who doesn't look: steady taps, and a jump every so often. The
+## first levels forgive that (tests/phone.py plays this way), later ones
+## must not.
+class Blind extends RefCounted:
+	var rate := 6.0
+	var every := 1.0
+	var hit_by := {}
+	var rng := RandomNumberGenerator.new()
+	var _acc := 0.0
+	var _t := 0.0
+	func decide(g: Chase, dt: float) -> Dictionary:
+		var do: Dictionary = {"taps": 0, "jump": false, "toy": g.charge >= 1.0 and fposmod(_t, 1.0) < dt}
+		_acc += dt * rate
+		while _acc >= 1.0:
+			_acc -= 1.0
+			do.taps += 1
+		_t += dt
+		if every > 0.0 and _t >= every:
+			_t = 0.0
+			do.jump = true
+		return do
+
+func blind() -> void:
+	for rate: float in [6.0, 9.0]:
+		for every: float in [0.0, 0.7, 1.0, 1.6]:
+			var line := ""
+			for lv in D.LEVEL_COUNT:
+				var fit := _outfit(lv)
+				var won := 0
+				for s in 16:
+					var b := Blind.new()
+					b.rate = rate
+					b.every = every
+					won += 1 if play(lv, D.make_stats(fit[0], fit[1], []), fit[2], fit[3], s * 31 + lv, rate, 1.0, 1.0 / 60.0, 900.0, b).r.cleared else 0
+				line += "%4d" % (won * 100 / 16)
+			print("%.0f taps a second, %s: %s" % [rate, "never jumps    " if every == 0.0 else "a jump / %.1f s" % every, line])

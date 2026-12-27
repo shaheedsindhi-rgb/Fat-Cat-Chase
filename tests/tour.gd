@@ -223,7 +223,7 @@ func sizes() -> void:
 	await play(bot, 90.0, func() -> bool: return app.top() == "snack")
 	await wait(0.6)
 	await shot("e_snack")
-	app.g.lives = 1
+	app.g.health = 2
 	bot.rate = 9.0
 	await play(bot, 200.0)
 	await wait(4.5)
@@ -442,3 +442,97 @@ func intro() -> void:
 		hello.t = i * 0.1
 		hello.queue_redraw()
 		await shot("in_%02d" % i)
+
+## The endless mode, the leaderboard and what a chase was worth.
+func feast() -> void:
+	await boot()
+	await wait(1.4)
+	await shot("f_01_title_locked")
+	app.open("board")
+	await wait(0.6)
+	await shot("f_02_board_empty")
+	rich(8)
+	Save.fat = 0.7
+	Save.scores = {3: 4210}
+	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1, "high": 1})
+	app.go("title")
+	await wait(1.3)
+	await shot("f_03_title_open")
+	app.open("card", {"level": 3})
+	await wait(0.5)
+	await shot("f_04_card_twist")
+	app.close()
+	await wait(0.2)
+	app.open("card", {"level": -1})
+	await wait(0.5)
+	await shot("f_05_card_feast")
+	await start(-1)
+	var bot := _bot(6.5, 1.0)
+	await play(bot, 8.0)
+	await shot("f_06_chase")
+	await play(bot, 90.0, func() -> bool: return app.hud._next >= 1)
+	await wait(0.3)
+	await shot("f_07_passed")
+	await play(bot, 90.0, func() -> bool: return app.g.score > 7000)
+	app.g.health = 1
+	app.g.cat.inv = 0.0
+	app.g._ouch(1, "hurt")
+	await wait(1.2)
+	await shot("f_08_out")
+	await wait(5.2)
+	await shot("f_09_name")
+	check(app.top() == "name", "nobody asks for a name")
+	for ch in "Shaheed":
+		app.stack[-1]._edit.insert_text_at_caret(ch)
+	app.stack[-1]._check()
+	await wait(0.3)
+	await shot("f_10_name_typed")
+	await press("Put it on the board")
+	await wait(0.8)
+	await shot("f_11_result")
+	Save.board.append_array([{"n": "Ayesha", "s": 9120, "w": 12, "c": 21, "x": 14, "f": "calico"}, {"n": "Big Mo", "s": 26400, "w": 22, "c": 39, "x": 19, "f": "robo"}, {"n": "Yusuf", "s": 3300, "w": 8, "c": 11, "x": 8, "f": "midnight"}])
+	await press("Not you?")
+	await wait(0.4)
+	await shot("f_12_name_known")
+	await press("Back")
+	await press("Leaders")
+	await wait(0.6)
+	await shot("f_13_board")
+	app.go("title")
+	await wait(0.4)
+	var base := {"cleared": true, "tier": 2, "reward": 84, "treats": 61, "caught": 9, "total": 9, "escaped": 0, "fat": 0.8, "tally": {}, "waves": 7, "streak": 9, "air": 2, "bonks": 1,
+		"taps": 90, "fat_max": 1.0, "level": 3, "endless": false, "boss": false, "first": true, "best": false, "was": 0, "bonus": 0.0, "opened": ["turbo"], "feast": false, "why": "", "combo": 9}
+	for item: Array in [[2, 3600, 0, "two"], [3, 9100, 0, "three"], [2, 9100, 1, "escaped"], [1, 900, 2, "one"]]:
+		var r := base.duplicate()
+		r.stars = item[0]
+		r.tier = item[0]
+		r.score = item[1]
+		r.escaped = item[2]
+		app.go("title")
+		app.open("result", r)
+		await wait(3.4)
+		await shot("f_2%d_result_%s" % [item[0], item[3]])
+	var lost := base.duplicate()
+	lost.merge({"cleared": false, "stars": 0, "tier": 1, "score": 800, "why": "hurt", "opened": [], "caught": 3}, true)
+	app.go("title")
+	app.open("result", lost)
+	await wait(2.4)
+	await shot("f_30_result_hurt")
+
+func knocked() -> void:
+	await boot()
+	rich(8)
+	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1, "high": 1})
+	await start(3)
+	var bot := _bot(6.5, 1.0)
+	await play(bot, 5.0)
+	app.g.health = 1
+	app.g._ouch(1, "hurt")
+	for i in 10:
+		await wait(0.07 if i < 7 else 0.3)
+		await shot("k_%02d" % i)
+	app.quit_chase()
+	await wait(0.8)
+	app.go("title")
+	await wait(1.2)
+	await shot("k_title")

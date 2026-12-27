@@ -3,6 +3,7 @@ extends "res://game/ui/screen.gd"
 
 const Pen = preload("res://game/pen.gd")
 const Story = preload("res://game/story.gd")
+const Board = preload("res://game/board.gd")
 
 
 ## FAT CAT CHASE, one letter at a time.
@@ -100,32 +101,60 @@ func _fill() -> void:
 
 	_say(_note())
 
-	var play := Kit.hbox(10)
 	var i := Save.next_level()
 	var lv := D.level(i)
 	var go := Kit.button("Chase", "pri", 27, "%s  %s" % [lv.id, lv.name] if not Save.all_done() else "Every world beaten")
-	go.custom_minimum_size.y = 82.0
-	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	go.custom_minimum_size.y = 80.0
 	go.pressed.connect(func() -> void:
 		if Save.all_done():
 			app.open("map")
 		else:
 			app.start_chase(i, []))
-	play.add_child(go)
-	if Save.feast_open():
-		var f := Kit.button("Midnight\nfeast", "sec", 18)
-		f.size_flags_horizontal = Control.SIZE_FILL
-		f.custom_minimum_size.x = 118.0
-		f.pressed.connect(func() -> void: app.open("card", {"level": -1}))
-		play.add_child(f)
-	_col.add_child(play)
-	_col.add_child(_space(13.0))
+	_col.add_child(go)
+	_col.add_child(_space(7.0))
+	_col.add_child(_feast())
+	_col.add_child(_space(9.0))
 
 	var tiles := Kit.hbox(9)
 	var shop_dot := _can_afford()
 	for item: Array in [["map", "Map", 0], ["shop", "Shop", shop_dot], ["wardrobe", "Wardrobe", 0], ["book", "Mice", Save.new_mice.size()]]:
 		tiles.add_child(_tile(item[0], item[1], item[2]))
 	_col.add_child(tiles)
+
+## The endless mode, and the board that goes with it.
+func _feast() -> Control:
+	var open := Save.feast_open()
+	var row := Kit.hbox(8)
+	var b := Kit.Chunky.new()
+	b.color = Kit.INK if open else Color("5d4f72")
+	b.pad(11, 4)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.quiet = not open
+	var h := Kit.hbox(9)
+	h.add_child(Kit.icon("feast" if open else "lock", 46.0 if open else 32.0))
+	var v := Kit.vbox(-4)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(Kit.label("Midnight feast", 20, Kit.BUTTER if open else Color("d8d0e4"), 2))
+	var best := Board.best_of(Save.player)
+	var small := "Endless mode" if best < 1 else "Endless mode. Best: %s" % D.comma(best)
+	v.add_child(Kit.label(small if open else "Endless mode. Finish 1-3 first.", 16, Color.WHITE, 1))
+	h.add_child(v)
+	b.body.add_child(h)
+	b.pressed.connect(func() -> void:
+		if open:
+			app.open("card", {"level": -1})
+		else:
+			Sound.play("nope")
+			app.toast("Finish level 1-3 first"))
+	row.add_child(b)
+	var t := Kit.Chunky.new()
+	t.color = Kit.BUTTER
+	t.pad(9, 4)
+	t.body.add_child(Kit.icon("trophy", 46.0))
+	t.pressed.connect(func() -> void: app.open("board"))
+	row.add_child(t)
+	return row
 
 ## The cat's speech bubble.
 func _say(text: String) -> void:

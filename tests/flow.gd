@@ -3,6 +3,7 @@ extends "res://tests/driver.gd"
 ##   godot --headless --fixed-fps 60 --path . res://tests/flow.tscn -- <what>
 
 const Bot = preload("res://tests/bot.gd")
+const Board = preload("res://game/board.gd")
 var rng := RandomNumberGenerator.new()
 
 
@@ -139,14 +140,104 @@ func campaign() -> void:
 	check(app.top() == "map", "after the story comes " + app.top())
 	app._back()
 	await wait(0.4)
-	await press("Midnight\nfeast")
+	await endless(bot)
+
+## The endless mode, the name that goes with it, and the leaderboard.
+func endless(bot: Bot = null) -> void:
+	if bot == null:
+		await boot()
+		rich(4)
+		app.go("title")
+		await wait(0.5)
+		bot = _bot(6.0, 0.8)
+	await press("Midnight feast")
 	await press("Chase")
 	await wait(0.8)
 	await play(bot, 900.0)
-	await wait(3.0)
-	check(app.top() == "result" and Save.feast_best > 0, "feast didn't end properly")
-	print("feast: %d caught in %d waves" % [Save.feast_best, app.stack[-1].data.waves])
+	await wait(5.5)
+	check(app.top() == "name" and Save.feast_best > 0, "nobody asks for a name, but " + app.top())
+	await _type("  Sam ")
+	await press("Put it on the board")
+	check(app.top() == "result" and Save.player == "Sam" and Save.board.size() == 1, "the name didn't get on the board")
+	var first: Dictionary = app.stack[-1].data
+	print("feast: %d caught in %d waves, %d points" % [Save.feast_best, first.waves, first.score])
+	check(Board.best_of("sam") == first.score, "wrong score on the board")
+	await press("Not you?")
+	await _type("Zoë")
+	await press("Put it on the board")
+	check(Save.board.size() == 1 and Board.best_of("Zoë") == first.score and Board.best_of("Sam") == 0, "the score stayed under the wrong name")
+	Save.commit()
 	_check_file("after feast")
+	# the second time nobody asks
+	await press("Try again")
+	await wait(0.8)
+	await play(bot, 900.0)
+	await wait(5.5)
+	check(app.top() == "result", "asked for a name again: " + app.top())
+	check(Save.board.size() == 1 and Board.best_of("Zoë") == maxi(first.score, app.stack[-1].data.score), "the best score isn't on the board")
+	await press("Leaders")
+	check(app.top() == "board", "no leaderboard")
+	app._back()
+	await wait(0.4)
+	check(app.top() == "result", "back from the leaderboard went to " + app.top())
+	_check_file("after the second feast")
+
+func _type(text: String) -> void:
+	var e: LineEdit = app.stack[-1]._edit
+	e.text = ""
+	for ch in text:
+		e.insert_text_at_caret(ch)
+	e.text_changed.emit(e.text)
+	await get_tree().process_frame
+
+## The leaderboard by itself.
+func board() -> void:
+	Save.path = "user://test_board.save"
+	Save.copy = "user://test_board.backup"
+	Save.reset()
+	var run := func(n: int) -> Dictionary: return {"score": n, "waves": 3, "caught": 4, "combo": 5}
+	check(Board.rows().size() == Board.RIVALS.size() and Board.rows()[0].name == "Shadrack", "the empty board is wrong")
+	check(Board.place(0) == 8 and Board.place(1501) == 7 and Board.place(1500) == 8 and Board.place(9999999) == 1, "wrong places")
+	Save.player = "Ann"
+	Board.add("Ann", run.call(2000))
+	Board.add("bob", run.call(2000))
+	var names := Board.rows().map(func(r: Dictionary) -> String: return r.name)
+	check(names.find("Ann") == names.find("bob") - 1, "a tie puts the last one on top: %s" % [names])
+	check(Board.rows().filter(func(r: Dictionary) -> bool: return r.me).size() == 1, "who am I")
+	var e := Board.add("ANN", run.call(1000))
+	check(not e.better and Board.best_of("ann") == 2000 and Save.board.size() == 2, "a lower score replaced a better one")
+	Board.take_back(e)
+	check(Board.best_of("ann") == 2000, "taking back a lower score lost the better one")
+	e = Board.add("ann", run.call(7000))
+	check(e.better and Board.best_of("Ann") == 7000 and Save.board.size() == 2, "a better score wasn't kept")
+	check(Board.place(7000, "Ann") == 6 and Board.place(7000, "bob") == 7, "place with my own score on it")
+	Board.take_back(e)
+	check(Board.best_of("ann") == 2000 and Save.board.size() == 2, "the old score didn't come back")
+	for i in 60:
+		Board.add("n%d" % i, run.call(10 + i))
+	check(Save.board.size() == Board.KEEP and Board.best_of("Ann") == 2000 and Board.best_of("n59") == 69 and Board.best_of("n0") == 0, "the board doesn't stay short")
+	for item: Array in [["  a  b ", "a b"], ["", ""], ["   ", ""], ["abcdefghijklmnop", "abcdefghijkl"], ["x\ny\tz", "x y z"], ["\u202Eevil", "evil"], ["Zoë 🐱", "Zoë 🐱"], ["abcdefghijk mno", "abcdefghijk"]]:
+		check(Board.clean(item[0]) == item[1], "'%s' became '%s'" % [item[0], Board.clean(item[0])])
+	for item: Array in [[1, "1st"], [2, "2nd"], [3, "3rd"], [4, "4th"], [11, "11th"], [12, "12th"], [13, "13th"], [21, "21st"], [22, "22nd"], [103, "103rd"], [111, "111th"]]:
+		check(D.nth(item[0]) == item[1], "%d is %s" % [item[0], D.nth(item[0])])
+	for item: Array in [[0, "0"], [999, "999"], [1000, "1,000"], [1234567, "1,234,567"]]:
+		check(D.comma(item[0]) == item[1], "%d is %s" % [item[0], D.comma(item[0])])
+	# start over keeps the names, and everything survives a trip to the file
+	Save.scores = {0: 500}
+	Save.stars = {0: 2}
+	Save.commit()
+	var was := JSON.stringify(_plain(Save.to_dict()))
+	Save.reset()
+	Save.load_file()
+	check(JSON.stringify(_plain(Save.to_dict())) == was, "the board changed on its way through the file")
+	Save.start_over()
+	check(Save.board.size() == Board.KEEP and Save.stars.is_empty() and Save.scores.is_empty(), "start over cleared the wrong things")
+	for v: Variant in [[1, 2], [{}], [{"n": 3, "s": 5}], [{"n": "ok", "s": "x"}], [{"n": "ok", "s": -5}], [{"n": "", "s": 5}], [{"n": "a", "s": 5}, {"n": "A", "s": 9}], [{"n": "a", "s": 1e300, "f": "nope", "w": [], "c": {}, "x": null}]]:
+		var d := Save.to_dict().duplicate(true)
+		d.board = v
+		Save.from_dict(d)
+		check(Save.board.size() <= 1, "%s made %d rows" % [v, Save.board.size()])
+		Board.rows()
 
 ## However often you hit JUMP, a jump is a whole jump. Only a flick down
 ## cuts it short.
@@ -173,7 +264,7 @@ func _one_jump(spot: Vector2, presses: int, gap: float, flick := false) -> float
 	app.g.hazards.clear()
 	app.g.gen_x = 1.0e9
 	app.g.cat.fat = 0.0
-	app.g.lives = 3
+	app.g.health = 6
 	touch(spot, true, 1)
 	touch(spot, false, 1)
 	var air := 0.0
@@ -218,6 +309,8 @@ func monkey() -> void:
 			var list := _buttons(app.stack[-1], [])
 			if not list.is_empty():
 				var b: Control = list[rng.randi() % list.size()]
+				if app.top() == "name" and rng.randf() < 0.5:
+					await _type(["Bo", "", "   ", "A very long name indeed", "éß🐭", "x\ny", "Sam"][rng.randi() % 7])
 				await tap(b.get_global_rect().get_center(), rng.randi() % 3)
 		else:
 			for f in rng.randi_range(1, 4):

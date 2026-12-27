@@ -9,7 +9,7 @@ const SHADE := Color(0.2, 0.08, 0.12, 0.3)
 
 ## How far down the screen the floor line is: on the title screen, above a
 ## panel, and during the owner's visit.
-const FLOOR := {"home": 0.675, "dock": 0.4, "result": 0.42}
+const FLOOR := {"home": 0.615, "dock": 0.4, "result": 0.42}
 
 signal gift_given
 

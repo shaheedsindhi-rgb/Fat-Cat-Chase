@@ -6,7 +6,7 @@ func build() -> void:
 	var body: VBoxContainer = parts[0]
 	var g: RefCounted = app.g
 	body.add_child(Kit.label("Midnight feast" if g.endless else "%s %s" % [g.level.id, g.level.name], 20, Kit.INK, 2))
-	var note := "%d caught, %d got away." % [g.caught, g.escaped]
+	var note := "%s points. %d caught, %d got away." % [D.comma(g.score), g.caught, g.escaped]
 	body.add_child(Kit.label(note, 18, Kit.SOFT, 1))
 	var extras: Array = []
 	for id: String in g.snacks:
