@@ -438,10 +438,20 @@ say(shell("timeout 240 monkey -p %s --throttle 30 --pct-touch 75 --pct-motion 20
 picture("after_random_fingers")
 if not running():
     problem("the game stopped while fingers went everywhere")
+was = running()
 shell("cmd statusbar collapse")
+say("in front:", in_front())
 start()
 time.sleep(4)
 picture("after_random_fingers_front")
+if not in_front():
+    # leaving by the back button is allowed, falling over is not
+    why("after random fingers: process %s, now %s" % (was, running()))
+    start()
+    time.sleep(6)
+    picture("after_random_fingers_again")
+    if not in_front():
+        problem("the game doesn't come back after random fingers")
 
 # closed and opened six times in a row
 good = 0
