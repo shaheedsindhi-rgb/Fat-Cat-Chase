@@ -80,9 +80,7 @@ func _goals(lv: Dictionary) -> Control:
 			row.add_child(Kit.icon("star_on", 23.0))
 		v.add_child(row)
 		v.add_child(Kit.label("Finish" if n == 0 else D.comma(lv.stars[n]), 17, Kit.INK, 2, HORIZONTAL_ALIGNMENT_CENTER))
-		if n == 2:
-			v.add_child(Kit.label("no escapes", 15, Kit.SOFT, 1, HORIZONTAL_ALIGNMENT_CENTER))
-		elif n == 1:
+		if n > 0:
 			v.add_child(Kit.label("points", 15, Kit.SOFT, 1, HORIZONTAL_ALIGNMENT_CENTER))
 		elif Save.scores.has(level):
 			v.add_child(Kit.label("Best: %s" % D.comma(Save.scores[level]), 15, Kit.SOFT, 1, HORIZONTAL_ALIGNMENT_CENTER))

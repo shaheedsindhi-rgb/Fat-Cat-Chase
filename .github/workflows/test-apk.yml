@@ -44,7 +44,7 @@ jobs:
           unzip -q -j templates.zip templates/android_release.apk templates/version.txt -d "$to"
           rm templates.zip
           godot --version
-          python3 "$GITHUB_WORKSPACE/.github/calm_template.py" "$to/android_release.apk"
+          python3 "$GITHUB_WORKSPACE/.github/android_template.py" "$to/android_release.apk" 150c26
 
       - name: Get the Android tools this Godot asks for
         run: |
@@ -106,7 +106,7 @@ jobs:
           - {name: "Ordinary phone, Android 14", id: ordinary, android: 34, app: Fat_Cat_Chase, size: 540x1200, density: 210}
           - {name: "Old phone, Android 9", id: old, android: 28, app: Fat_Cat_Chase_pretend, size: 540x960, density: 210}
           - {name: "Small phone, Android 12", id: small, android: 31, app: Fat_Cat_Chase_pretend, size: 480x800, density: 190}
-          - {name: "Tablet, Android 16", id: tablet, android: 36, app: Fat_Cat_Chase_pretend, size: 800x1280, density: 160}
+          - {name: "Tablet, Android 16", id: tablet, android: 36, app: Fat_Cat_Chase_pretend, size: 600x960, density: 120}
     env:
       PHONE: "system-images;android-${{ matrix.android }};google_apis;x86_64"
     steps:

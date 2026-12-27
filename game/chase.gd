@@ -697,7 +697,7 @@ func _lay_track() -> void:
 				boss = boss or m.boss
 				near_hole = near_hole or absf(m.hole - x) < 170.0
 		var dens: float = (minf(1.0, 0.45 + wave_no * 0.03) if endless else float(level.obs)) * stats.obst * (0.55 if boss else 1.0)
-		var tricks: float = minf(1.0, wave_no / 22.0) if endless else float(level.tricks)
+		var tricks: float = minf(1.0, 0.25 + wave_no / 22.0) if endless else float(level.tricks)
 		var pace := maxf(cat.ve, 240.0)
 		var last := x                        # where the last thing of this group stands
 		if not near_hole and rng.randf() < minf(0.95, dens * 1.15):
@@ -1339,13 +1339,11 @@ func _tidy() -> void:
 	while not props.is_empty() and props[0].x < cat.x - 420.0:
 		props.remove_at(0)
 
-## Stars come from the score. The third one also needs every mouse.
+## One star for getting through, the others for points.
 func stars() -> int:
 	if endless:
 		return 0
-	if score >= level.stars[2] and escaped == 0:
-		return 3
-	return 2 if score >= level.stars[1] else 1
+	return 3 if score >= level.stars[2] else (2 if score >= level.stars[1] else 1)
 
 ## What the owner makes of it all.
 func result() -> Dictionary:

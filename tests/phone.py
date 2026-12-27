@@ -27,18 +27,20 @@ def show(folder):
     from PIL import Image
     files = sorted(glob.glob(folder + "/*.png"))
     for part in range(0, len(files), 8):
-        sheet = Image.new("RGB", (8 * 306, 600), (255, 0, 255))
-        x = 0
+        row = []
         for name in files[part:part + 8]:
             try:
                 picture = Image.open(name).convert("RGB")
-                small = picture.resize((round(picture.width * 600 / picture.height), 600), Image.LANCZOS)
-                sheet.paste(small, (x, 0))
-                x += small.width + 6
+                row.append(picture.resize((round(picture.width * 600 / picture.height), 600), Image.LANCZOS))
             except Exception as why:
                 print(name, why)
+        sheet = Image.new("RGB", (max(1, sum(p.width + 6 for p in row)), 600), (255, 0, 255))
+        x = 0
+        for p in row:
+            sheet.paste(p, (x, 0))
+            x += p.width + 6
         data = io.BytesIO()
-        sheet.crop((0, 0, max(1, min(x, sheet.width)), 600)).save(data, "JPEG", quality=70)
+        sheet.save(data, "JPEG", quality=70)
         text = base64.b64encode(data.getvalue()).decode()
         for i in range(0, len(text), 2000):
             print("#%d# %s" % (part // 8, text[i:i + 2000]))
@@ -108,8 +110,14 @@ heard = 0                   # lines of the game's own log dealt with so far
 view = [450.0, 1000.0, 0.0, 0.0]     # the game's own units: width, height, kept free at the top and bottom
 
 
+def follow():
+    """Copies the game's own lines into a file for as long as the test runs."""
+    subprocess.Popen(["adb", "logcat", "-v", "raw", "-s", "godot"], stdout=open(out + "/game.txt", "wb"), stderr=subprocess.DEVNULL)
+
+
 def said():
-    return adb("logcat", "-d", "-v", "raw", "-s", "godot").decode(errors="replace").splitlines()
+    with open(out + "/game.txt", "rb") as f:
+        return f.read().decode(errors="replace").splitlines()
 
 
 def listen():
@@ -167,7 +175,9 @@ def tap(x, y):
 
 def play(seconds, jump=1.0):
     """Nine taps a second, and a jump every so often, all from one script on the phone."""
-    lines = ["type= raw events", "count= 1", "speed= 1.0", "start data >>"]
+    # line by line: otherwise a hundred touches carry the same time, and newer
+    # phones only believe the first of them
+    lines = ["type= raw events", "count= 1", "speed= 1.0", "linebyline", "start data >>"]
     t = 0.0
     since = 0.0
     while t < seconds:
@@ -182,7 +192,9 @@ def play(seconds, jump=1.0):
     with open(out + "/play.txt", "w") as f:
         f.write("\n".join(lines) + "\n")
     adb("push", out + "/play.txt", "/data/local/tmp/play.txt")
-    shell("monkey -f /data/local/tmp/play.txt 1", timeout=int(seconds * 4 + 60))
+    told = shell("monkey -f /data/local/tmp/play.txt 1 2>&1 | tail -5", timeout=int(seconds * 4 + 60))
+    if "finished" not in told:
+        say("fingers:", told.replace("\n", " | "))
 
 
 def chase_until(names, name, most=14):
@@ -243,6 +255,7 @@ say("phone: Android %s, %d x %d, %s" % (shell("getprop ro.build.version.release"
 say("install:", adb("install", "-r", apk, timeout=400).decode(errors="replace").strip())
 adb("logcat", "-G", "16M")
 adb("logcat", "-c")
+follow()
 
 # ---------------- the first start, right after installing ----------------
 
@@ -432,6 +445,7 @@ for line in log.splitlines():
     if ("FATAL EXCEPTION" in line or "ANR in " + APP in line or "SCRIPT ERROR" in line or "Fatal signal" in line or ">>> " + APP in line
             or (" E/godot" in line and "ERROR" in line)):
         problems.append(line[:300])
+subprocess.run(["pkill", "-f", "logcat -v raw"], capture_output=True)
 say(shots, "pictures")
 if problems:
     print("\n".join("PROBLEM " + p for p in problems[:60]))

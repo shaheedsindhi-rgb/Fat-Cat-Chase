@@ -461,7 +461,17 @@ func _feed_events() -> void:
 			"catch":
 				if not Save.tips.has("run"):
 					Save.tips["run"] = 1
+				if g.combo >= 3:
+					_once("combo", "star_on", "Three in a row", "Every catch makes the next one count for more. Don't let one get away!")
+			"bonk": _once("bonk", "life", "That cost half a heart", "Jump over things in the way. No hearts left means the chase is over.")
+			"double": _once("coin", "trophy", "A x2 coin", "Everything counts double for a while.")
 			"toy": Save.tips["toy"] = 1
+
+## Explains something the first time it happens.
+func _once(tip: String, icon: String, title: String, text: String) -> void:
+	if not Save.tips.has(tip):
+		Save.tips[tip] = 1
+		notes.tell(icon, title, text)
 
 func _meet(type: String) -> void:
 	if Save.met.has(type):

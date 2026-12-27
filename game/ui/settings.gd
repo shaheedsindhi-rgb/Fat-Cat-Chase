@@ -15,7 +15,7 @@ func build() -> void:
 	var over := Kit.button("Start over", "plain", 18)
 	over.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	over.pressed.connect(func() -> void: app.open("confirm", {
-		"title": "Start over?", "text": "This clears every star, treat, toy and hat. You can't undo it.",
+		"title": "Start over?", "text": "This clears every star, treat, toy and hat. The names on the leaderboard stay. You can't undo it.",
 		"yes": "Clear it all", "no": "Keep my cat", "do": app.start_over}))
 	if not data.get("in_chase", false):
 		parts[1].add_child(over)

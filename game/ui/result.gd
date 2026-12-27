@@ -193,9 +193,7 @@ func _goal() -> String:
 	if r.stars < 2:
 		return "Second star: %s points." % D.comma(need[1])
 	if r.stars < 3:
-		if r.score >= need[2]:
-			return "Third star: let nobody get away."
-		return "Third star: %s points%s." % [D.comma(need[2]), "" if r.escaped == 0 else " and nobody gets away"]
+		return "Third star: %s points." % D.comma(need[2])
 	if r.get("best", false):
 		return "Three stars, and your best score here."
 	return "Three stars. Your best here is %s." % D.comma(Save.scores.get(r.level, r.score))

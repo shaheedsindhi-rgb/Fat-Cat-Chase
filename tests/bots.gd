@@ -78,6 +78,22 @@ func quick() -> void:
 	print("an average player, first try: ", line)
 	fuzz(150)
 
+## The points for catching everyone in a row on the ground, without extras.
+static func par(waves: Array) -> float:
+	var sum := 0.0
+	var combo := 1
+	for wave: Array in waves:
+		for code: String in wave:
+			var parts := code.split("+")
+			var m: Dictionary = D.MICE[parts[0]]
+			var tr: Dictionary = D.TRAITS[parts[1]] if parts.size() > 1 else {}
+			if parts[0] == "gold":
+				continue
+			var hp: int = m.hp + tr.get("hp", 0)
+			sum += combo * (float(m.val) * float(tr.get("val", 1.0)) * 10.0 + (hp - 1) * (50.0 if m.get("boss", false) else 20.0))
+			combo = mini(10, combo + 1)
+	return sum
+
 ## Every level, every kind of player: how it ends the first time round.
 func table() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -103,7 +119,7 @@ func table() -> void:
 					print("PROBLEM level ", lv, ": ", o.bad)
 				won += 1 if o.r.cleared else 0
 				if o.r.cleared:
-					ratio.append(o.r.score / D.par(D.level(lv).waves))
+					ratio.append(o.r.score / par(D.level(lv).waves))
 				st += o.r.stars
 				bonks += o.r.bonks
 				time += o.t
@@ -303,3 +319,34 @@ func duels() -> void:
 				bumps += g.bonks
 			line += "  | %s %d%% %.0f s %.1f bumps" % [who[0], won * 100 / 24, time / 24.0, bumps / 24.0]
 		print(line)
+
+## What people score on each level when they clear it: for choosing how many
+## points the second and third star should take (STARS in data.gd).
+func scores() -> void:
+	var all: Array = []
+	for lv in D.LEVEL_COUNT:
+		var fit := _outfit(lv)
+		var line := "%s par %5d |" % [D.level(lv).id, int(par(D.level(lv).waves))]
+		var mids: Array = []
+		for who: Array in [["average", 5.2, 0.65], ["good", 6.8, 0.85], ["two thumbs", 10.0, 0.8], ["mashes", 9.0, -1.0]]:
+			var got: Array = []
+			var clean := 0
+			for s in 40:
+				var b: Blind = null
+				if who[2] < 0.0:
+					b = Blind.new()
+					b.rate = who[1]
+				var o := play(lv, D.make_stats(fit[0], fit[1], []), fit[2], fit[3], s * 53 + lv, who[1], maxf(0.0, who[2]), 1.0 / 60.0, 900.0, b)
+				if o.r.cleared:
+					got.append(o.r.score)
+					clean += 1 if o.r.escaped == 0 else 0
+			got.sort()
+			var n := got.size()
+			if n == 0:
+				got = [0]
+				n = 1
+			mids.append([got[n / 4], got[n / 2], got[n * 3 / 4]])
+			line += " %s %5d %5d %5d (%d%% without escapes) |" % [who[0], got[n / 4], got[n / 2], got[n * 3 / 4], clean * 100 / 40]
+		print(line)
+		all.append(mids)
+	print("MIDS ", JSON.stringify(all))

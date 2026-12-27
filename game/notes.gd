@@ -1,5 +1,5 @@
 extends Control
-## Short messages during a chase: lessons, and a card for each new mouse.
+## Short messages during a chase: lessons, and a card for everything new.
 ## They sit on the floor, under the cat, where they cover nothing.
 
 const Kit = preload("res://game/kit.gd")
@@ -41,8 +41,13 @@ func hint(text: String) -> void:
 	_hint.reset_size()
 
 func meet(type: String) -> void:
+	var m: Dictionary = D.MICE[type]
+	tell("face_" + type, m.name if D.is_boss(type) else "New: %s" % m.name, m.tip)
+
+## A card with a picture, a line in bold and what there is to say.
+func tell(icon: String, title: String, text: String) -> void:
 	if _queue.size() < 3:
-		_queue.append(type)
+		_queue.append([icon, title, text])
 
 func busy() -> bool:
 	return _card != null
@@ -66,15 +71,14 @@ func _process(dt: float) -> void:
 		_hint.modulate.a = 0.0 if _card != null else 1.0
 		_hint.position = Vector2((size.x - _hint.size.x) * 0.5, ground + 26.0 + sin(_t * 5.0) * 4.0)
 
-func _show_card(type: String) -> void:
-	var m: Dictionary = D.MICE[type]
+func _show_card(what: Array) -> void:
 	var h := Kit.hbox(11)
-	h.add_child(Kit.icon("face_" + type, 60.0))
+	h.add_child(Kit.icon(what[0], 60.0))
 	var v := Kit.vbox(-1)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_child(Kit.label(m.name if D.is_boss(type) else "New: %s" % m.name, 20, Kit.INK, 2))
-	v.add_child(Kit.label(m.tip, 17, Kit.INK, 1, HORIZONTAL_ALIGNMENT_LEFT, true))
+	v.add_child(Kit.label(what[1], 20, Kit.INK, 2))
+	v.add_child(Kit.label(what[2], 17, Kit.INK, 1, HORIZONTAL_ALIGNMENT_LEFT, true))
 	h.add_child(v)
 	_card = Kit.panel(h, Kit.MILK, 18, 9.0)
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE

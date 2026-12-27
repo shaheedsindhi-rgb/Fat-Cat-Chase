@@ -97,7 +97,7 @@ func lessons() -> void:
 	await wait(0.25)
 	await shot("28_lesson_jump")
 	bot.skill = 1.0
-	bot.judged = {}
+	bot.seen = {}
 	await play(bot, 40.0, func() -> bool: return app.notes.busy())
 	await wait(0.5)
 	await shot("29_new_mouse")
