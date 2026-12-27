@@ -6,7 +6,8 @@ import sys
 import time
 
 APP = "com.fatcat.chase"
-W, H = 600, 960
+NATIVE = len(sys.argv) > 2 and sys.argv[2] == "native"
+W, H = (1080, 2400) if NATIVE else (600, 960)
 
 
 def adb(*args, timeout=200):
@@ -33,7 +34,9 @@ while shell("getprop sys.boot_completed") != "1":
     time.sleep(2)
 time.sleep(15)
 shell("settings put secure immersive_mode_confirmations confirmed")
-shell("wm size %dx%d; wm density 120" % (W, H))
+shell("settings put global hide_error_dialogs 1")
+if not NATIVE:
+    shell("wm size %dx%d; wm density 120" % (W, H))
 time.sleep(3)
 print(adb("install", "-r", sys.argv[1], timeout=400).decode())
 adb("logcat", "-c")
@@ -61,7 +64,7 @@ def until(name, meanwhile=None):
 
 
 done = []
-k = H / 900
+k = min(W / 450, H / 900)
 run = (W // 2, int(H - 110 * k))
 until("title")
 time.sleep(1)
@@ -77,12 +80,11 @@ def page():
 until("chase", page)
 time.sleep(2.2)
 picture("begin")
-adb("logcat", "-b", "all", "-c")
-t = time.time()
-shell("for i in 1 2 3 4 5 6 7 8 9 10 11 12; do input tap %d %d; done" % run)
-print("12 x input tap took %.1f s" % (time.time() - t))
-picture("input_tap")
-print("\n".join(l for l in adb("logcat", "-d", "-v", "time").decode(errors="replace").splitlines() if "nputDispatcher" in l or "nputManager" in l or "ouch" in l)[:3000])
+
+
+def dispatcher():
+    return "\n".join(l[:230] for l in adb("logcat", "-d", "-v", "time").decode(errors="replace").splitlines()
+                     if "InputDispatcher" in l or "InputReader" in l or "EventHub" in l)[:2500]
 
 
 def script(name, lines, extra=()):
@@ -91,24 +93,31 @@ def script(name, lines, extra=()):
     adb("push", "s.txt", "/data/local/tmp/s.txt")
     adb("logcat", "-c")
     t = time.time()
-    told = shell("monkey -v -v -v -f /data/local/tmp/s.txt 1")
-    print("==", name, "%.1f s" % (time.time() - t))
-    print("\n".join(told.splitlines()[-14:]))
+    told = shell("monkey -f /data/local/tmp/s.txt 1")
+    print("==", name, "%.1f s" % (time.time() - t), told.splitlines()[-3:])
     picture(name)
-    print("\n".join(l for l in adb("logcat", "-d", "-v", "time").decode(errors="replace").splitlines() if "nputDispatcher" in l or "nputManager" in l or "ouch" in l)[:3000], flush=True)
+    print(dispatcher(), flush=True)
 
 
-script("tap", ["Tap(%d,%d,20)\nUserWait(90)" % run] * 15)
-script("tap_line_by_line", ["Tap(%d,%d,20)\nUserWait(90)" % run] * 15, ["linebyline"])
-script("dispatch", ["DispatchPointer(0,0,0,%d,%d,0.5,0.1,0,1.0,1.0,0,0)\nUserWait(20)\nDispatchPointer(0,0,1,%d,%d,0.5,0.1,0,1.0,1.0,0,0)\nUserWait(90)" % (run + run)] * 15)
-t = time.time()
-shell("for n in 1 2 3; do (for i in 1 2 3 4 5 6 7 8; do input tap %d %d; done) & done; wait" % run)
-print("3 x 8 at the same time took %.1f s" % (time.time() - t))
-picture("three_at_once")
-t = time.time()
-shell("input swipe %d %d %d %d 3000" % (run + run))
-print("a held finger took %.1f s" % (time.time() - t))
-picture("held")
+print(shell("dumpsys input | grep -A3 -E 'Viewport|SurfaceOrientation' | head -30"))
+adb("logcat", "-c")
+script("scripted_taps", ["Tap(%d,%d,20)\nUserWait(90)" % run] * 20, ["linebyline"])
+adb("logcat", "-c")
+# the pretend phone's own glass, as if a real finger touched it
+px, py = (run if NATIVE else (540, 2000))
+for i in range(14):
+    subprocess.run(["adb", "emu", "event", "mouse", str(px), str(py), "0", "1"], capture_output=True, timeout=20)
+    time.sleep(0.04)
+    last = subprocess.run(["adb", "emu", "event", "mouse", str(px), str(py), "0", "0"], capture_output=True, timeout=20)
+    time.sleep(0.04)
+print("== glass", last.stdout[-200:], last.stderr[-200:])
+picture("glass")
+print(dispatcher(), flush=True)
+adb("logcat", "-c")
+shell("for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do input tap %d %d; sleep 0.05; done" % run)
+print("== input tap")
+picture("input_tap")
+print(dispatcher(), flush=True)
 
 from PIL import Image
 row = [Image.open(io.BytesIO(d)).convert("RGB") for _, d in shots]

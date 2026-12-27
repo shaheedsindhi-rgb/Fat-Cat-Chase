@@ -16,7 +16,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        android: [36, 35, 34]
+        android: [36]
+        size: [native, small]
+        n: [1, 2]
     env:
       PHONE: "system-images;android-${{ matrix.android }};google_apis;x86_64"
     steps:
@@ -39,4 +41,4 @@ jobs:
         run: |
           pip install --quiet --break-system-packages pillow
           gh run download 52133058706 --repo ${{ github.repository }} --name app --dir app
-          python3 touch.py app/Fat_Cat_Chase_pretend.apk
+          python3 touch.py app/Fat_Cat_Chase_pretend.apk ${{ matrix.size }}
