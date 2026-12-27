@@ -97,7 +97,8 @@ def in_front():
 
 
 def start():
-    shell("am start -W -n $(cmd package resolve-activity --brief -c android.intent.category.LAUNCHER %s | tail -1)" % APP)
+    # with a limit: an old Android keeps waiting when the game is already in front
+    shell("timeout 40 am start -W -n $(cmd package resolve-activity --brief -c android.intent.category.LAUNCHER %s | tail -1)" % APP)
 
 
 def key(name):
@@ -179,7 +180,13 @@ def tap_top(x, y):
 
 
 def play(seconds, jump=1.0):
-    """Nine taps a second, and a jump every so often, all from one script on the phone."""
+    """Nine taps a second, and a jump every so often, all started on the phone itself."""
+    if sdk >= 34:
+        # here "input" is quick enough by itself, and "monkey" pretends to be another touch screen
+        rounds = max(1, round(seconds / 1.05))
+        shell("for n in $(seq %d); do for i in 1 2 3 4 5 6 7 8; do input tap %d %d; sleep 0.06; done; input tap %d %d; sleep 0.06; done"
+              % ((rounds,) + spot(None, 110) + spot(64, 100)), timeout=int(seconds * 6 + 60))
+        return
     # line by line: otherwise a hundred touches carry the same time, and newer
     # phones only believe the first of them
     lines = ["type= raw events", "count= 1", "speed= 1.0", "linebyline", "start data >>"]
@@ -252,6 +259,9 @@ while shell("getprop sys.boot_completed") != "1":
 time.sleep(15)
 shell("settings put global window_animation_scale 0; settings put global transition_animation_scale 0")
 shell("settings put secure immersive_mode_confirmations confirmed; settings put secure show_ime_with_hard_keyboard 1")
+# a pretend phone is slow, and then its own apps start to complain in the middle of the screen
+shell("settings put global hide_error_dialogs 1")
+sdk = int(shell("getprop ro.build.version.sdk") or 0)
 # the pretend phone draws without a graphics chip, so its screen is kept small
 shell("wm size %dx%d; wm density %s" % (wide, high, density))
 time.sleep(3)
