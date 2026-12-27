@@ -350,3 +350,38 @@ func scores() -> void:
 		print(line)
 		all.append(mids)
 	print("MIDS ", JSON.stringify(all))
+
+## How much of a chase you can't see the mouse you are after.
+func sight() -> void:
+	for who: Array in PEOPLE:
+		var line := ""
+		for lv in D.LEVEL_COUNT:
+			var fit := _outfit(lv)
+			var out := 0
+			var all := 0
+			for s in 6:
+				var g := Chase.new(lv, D.make_stats(fit[0], fit[1], []), fit[2], fit[3], s * 31 + lv)
+				var b := Bot.new()
+				b.rate = who[1]
+				b.skill = who[2]
+				b.rng.seed = s * 7919 + 13
+				var t := 0.0
+				while g.phase != "done" and t < 400.0:
+					if g.phase == "snack":
+						g.choose_snack(g.offered[0])
+					var do := b.decide(g, 1.0 / 60.0)
+					for i in do.taps:
+						g.tap()
+					if do.toy:
+						g.use_toy()
+					if do.jump:
+						g.jump()
+					g.step(1.0 / 60.0)
+					g.events.clear()
+					t += 1.0 / 60.0
+					var m := g.target()
+					if g.phase == "run" and m != null:
+						all += 1
+						out += 1 if g.gap_to(m) > g.view + 25.0 else 0
+			line += "%4d" % (out * 100 / maxi(1, all))
+		print("out of sight %%, %s: %s" % [who[0], line])

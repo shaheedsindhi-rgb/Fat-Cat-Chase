@@ -197,7 +197,8 @@ func board() -> void:
 	Save.reset()
 	var run := func(n: int) -> Dictionary: return {"score": n, "waves": 3, "caught": 4, "combo": 5}
 	check(Board.rows().size() == Board.RIVALS.size() and Board.rows()[0].name == "Shadrack", "the empty board is wrong")
-	check(Board.place(0) == 8 and Board.place(1501) == 7 and Board.place(1500) == 8 and Board.place(9999999) == 1, "wrong places")
+	var low: int = Board.RIVALS[-1].score
+	check(Board.place(0) == 8 and Board.place(low + 1) == 7 and Board.place(low) == 8 and Board.place(9999999) == 1, "wrong places")
 	Save.player = "Ann"
 	Board.add("Ann", run.call(2000))
 	Board.add("bob", run.call(2000))
@@ -332,6 +333,8 @@ func monkey() -> void:
 		touch(Vector2.ZERO, false, f)
 	# whatever state it ended in, the way home must work
 	for i in 12:
+		while app.busy():
+			await get_tree().process_frame
 		if app.top() == "title" and app.g == null:
 			break
 		if app.g != null and app.paused and app.top() != "pause":
@@ -412,6 +415,19 @@ func saves() -> void:
 			Save.commit()
 			n += 1
 	print("%d odd values tried" % n)
+	# a file from version 0.2, which knew no scores and no names
+	Save.reset()
+	rich(25)
+	Save.feast_best = 41
+	Save.fat = 1.3
+	Save.commit()
+	var older: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Save.path))
+	for key: String in ["scores", "board", "player"]:
+		older.erase(key)
+	_write(Save.path, JSON.stringify(older))
+	Save.reset()
+	Save.load_file()
+	check(Save.all_done() and Save.feast_open() and Save.feast_best == 41 and Save.scores.is_empty() and Save.board.is_empty() and Save.player == "", "a save from 0.2 didn't come over")
 	# time away
 	Save.reset()
 	Save.helpers = {"kitten": 5}

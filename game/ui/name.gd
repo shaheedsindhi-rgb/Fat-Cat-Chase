@@ -53,7 +53,12 @@ func build() -> void:
 	_go.pressed.connect(func() -> void: _done(_edit.text))
 	acts.add_child(_go)
 	col.add_child(acts)
-	_edit.text_changed.connect(func(_t: String) -> void: _check())
+	_edit.text_changed.connect(func(t: String) -> void:
+		# a finger that was still running lands on the space bar of the keyboard
+		if t.begins_with(" "):
+			_edit.text = t.lstrip(" ")
+			_edit.caret_column = _edit.text.length()
+		_check())
 	_edit.text_submitted.connect(func(t: String) -> void:
 		if Board.clean(t) != "":
 			_done(t))

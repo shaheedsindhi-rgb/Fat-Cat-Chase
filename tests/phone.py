@@ -173,6 +173,11 @@ def tap(x, y):
     shell("input tap %d %d" % spot(x, y))
 
 
+def tap_top(x, y):
+    """The same, with y going down from the top."""
+    tap(x, view[1] - view[2] - view[3] - y)
+
+
 def play(seconds, jump=1.0):
     """Nine taps a second, and a jump every so often, all from one script on the phone."""
     # line by line: otherwise a hundred touches carry the same time, and newer
@@ -193,16 +198,16 @@ def play(seconds, jump=1.0):
         f.write("\n".join(lines) + "\n")
     adb("push", out + "/play.txt", "/data/local/tmp/play.txt")
     told = shell("monkey -f /data/local/tmp/play.txt 1 2>&1 | tail -5", timeout=int(seconds * 4 + 60))
-    if "finished" not in told:
+    if "injected" not in told:
         say("fingers:", told.replace("\n", " | "))
 
 
-def chase_until(names, name, most=14):
+def chase_until(names, name, most=30):
     """Plays until one of these screens opens. Takes a picture now and then."""
     global heard
     for part in range(most):
-        play(9)
-        if part < 3:
+        play(4)
+        if part in (0, 2, 5):
             picture("%s_%d" % (name, part + 1))
         fresh = listen()
         for i, line in enumerate(fresh):
@@ -318,14 +323,14 @@ time.sleep(0.7)
 picture("feast_card")
 tap(None, 50)
 wait_for("chase")
-if chase_until(["name", "result"], "feast", 20) == "result":
+if chase_until(["name", "result"], "feast", 60) == "result":
     wait_for("name", 20)
-time.sleep(1.5)
+time.sleep(2)
 picture("asks_for_a_name")
 shell("input text Robot")
 time.sleep(1.5)
 picture("name_typed")
-key("ENTER")
+tap_top(-150, 226)          # Put it on the board
 wait_for("result", 20)
 time.sleep(1.5)
 picture("on_the_board")

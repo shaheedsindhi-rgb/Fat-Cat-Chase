@@ -11,6 +11,7 @@ const FEAST_BOSSES := ["cheddar", "baroness", "shadow", "king", "mecha"]
 const TOP_COMBO := 10         ## the multiplier goes no higher in a level,
 const FEAST_COMBO := 25       ## and this far in the endless mode
 const HEAT := 0.02            ## mice run this much faster for each step of it
+const SLOWEST := 0.62         ## the share of its speed that a mouse waits for you at
 const QUICK := 0.36           ## caught within this share of its time is quick
 const DOUBLE_TIME := 8.0      ## seconds a x2 coin lasts
 
@@ -512,7 +513,7 @@ func _spawn(code: String, order: int, entry: Dictionary) -> Mouse:
 	m.hp0 = m.hp
 	m.base = speed_now() * float(def.spd) * float(tr.get("spd", 1.0))
 	var time: float = 14.5 - 0.1 * depth + float(def.extra) + (m.hp - int(def.hp)) * (6.0 if m.boss else 4.0) + order * 3.0
-	m.x = cat.x + front() + (330.0 if m.boss else minf(400.0, view + 70.0)) + order * 180.0
+	m.x = cat.x + front() + (330.0 if m.boss else view + 40.0) + order * 180.0
 	m.x0 = m.x
 	m.hole = m.x + m.base * time
 	m.v = cat.ve * 0.6
@@ -735,12 +736,12 @@ func _lay_track() -> void:
 		var roll := rng.randf()
 		if roll < 0.045:
 			_pickup("catnip", last + 190.0, 60.0)
-		elif roll < 0.045 + (0.05 if health < health_max else 0.0) + (0.05 if health <= 2 else 0.0):
+		elif roll < 0.045 + (0.02 if health < health_max else 0.0) + (0.04 if health <= 2 else 0.0):
 			_pickup("milk", last + 190.0, 60.0)
 		elif roll > 0.955 and (endless or level.i >= 2):
 			_pickup("double", last + 190.0, 96.0)
 		var calm := 720.0 - 300.0 * minf(1.0, dens * 0.8)
-		gen_x = last + maxf(calm * rng.randf_range(0.85, 1.25), pace * lerpf(1.25, 1.0, tricks))
+		gen_x = last + maxf(calm * rng.randf_range(0.85, 1.25), pace * lerpf(1.2, 0.9, tricks))
 
 func _molehill(x: float) -> void:
 	var p := _thing("mound", x, 0.0, 0.0)
@@ -798,8 +799,11 @@ func _step_mice() -> void:
 		if m.dead:
 			continue
 		var want := m.base * stats.mouse * m.mul * (heat() if phase == "run" else 1.0)
-		if gap > view + 130.0:
-			want *= 0.74                     # waits for you, cheekily
+		if gap > view - 120.0:
+			# it likes to see your face: near the edge of the screen it keeps to your
+			# speed, so you can see who you are after. Unless you are really slow
+			var far := clampf((gap - view) / 200.0, 0.0, 1.0)
+			want = lerpf(want, clampf(cat.ve * (0.97 - 0.4 * far), want * (SLOWEST - 0.15 * far), want), smoothstep(view - 120.0, view + 10.0, gap))
 		elif gap < 110.0 and not m.boss:
 			want *= 1.05                     # panics
 		if m.born < 0.35:
