@@ -1,12 +1,12 @@
 extends Node
 ## Plays effects and music. Every sound was synthesised for this game.
 
-const EFFECTS := ["bait", "beam", "bite", "bonk", "boss", "bosscatch", "break", "buy", "catch1", "catch2", "catch3",
-	"catch4", "catch5", "catch6", "catch7", "catch8", "catnip", "charged", "click", "cone", "count", "cuke", "dive",
-	"drop", "escape", "fade", "fish", "go", "goo", "groundhit", "grump", "hairball", "hop", "hover", "hurt", "jump",
-	"jump2", "land", "laser", "lost", "meow", "milk", "nope", "notoy", "pop", "puff", "purr", "rise", "rocket", "roll",
-	"shadrack", "slam", "slip", "smash", "snack", "snaptrap", "spawn", "splat", "sprint", "star1", "star2", "star3", "stomp",
-	"summon", "tangle", "tap", "throw", "thud", "treat", "trip", "vanish", "wear", "won", "yarn", "zap", "zoomies"]
+const EFFECTS := ["bait", "beam", "bite", "bonk", "boss", "bosscatch", "break", "bubble", "burp", "buy", "catch1", "catch2", "catch3",
+	"catch4", "catch5", "catch6", "catch7", "catch8", "catnip", "charged", "click", "clink", "cone", "count", "crash", "cuke", "dive",
+	"drop", "escape", "fade", "fish", "go", "goo", "groundhit", "grump", "gulp", "hairball", "hop", "hover", "hurt", "jump",
+	"jump2", "land", "laser", "lost", "meow", "milk", "nope", "notoy", "pop", "puff", "purr", "rise", "rockfall", "rocket", "roll",
+	"shadrack", "slam", "slip", "smash", "snack", "snaptrap", "spawn", "splash", "splat", "spring", "sprint", "star1", "star2", "star3", "stomp",
+	"summon", "tangle", "tap", "throw", "thud", "treat", "trip", "vanish", "wear", "whoosh", "won", "yarn", "zap", "zoomies"]
 
 var _todo: Array = EFFECTS.duplicate()
 var _voices: Array[AudioStreamPlayer] = []

@@ -1,24 +1,72 @@
 extends "res://game/ui/screen.gd"
-## Five worlds, five levels each. The last one of every world is a boss.
+## Five worlds, eight levels each. The last one of every world is a boss.
 
 const Story = preload("res://game/story.gd")
 
 
-## The dashed path between the levels.
-class Path extends Control:
-	var row: Control
-	var upto := 0
+## The levels of one world on a winding path: there along the top, back along
+## the bottom.
+class Trail extends Control:
+	var nodes: Array[Control] = []
+	var upto := -1                 ## the last one that is open
+	var here := -1                 ## where the cat is waiting
+	var t := 0.0
+	var _line := PackedVector2Array()
+	var _near := 0                 ## how many points of the line are walked already
+
 	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mouse_filter = Control.MOUSE_FILTER_PASS
+		resized.connect(_place)
+
+	func put(n: Control) -> void:
+		nodes.append(n)
+		add_child(n)
+
+	func spot(i: int) -> Vector2:
+		var edge := 48.0
+		var step := (size.x - 2.0 * edge) / 3.0
+		var back := i > 3
+		var k := float(7 - i if back else i)
+		return Vector2(edge + k * step, (196.0 if back else 96.0) + (8.0 if i % 2 else -4.0))
+
+	func _place() -> void:
+		var curve := Curve2D.new()
+		curve.bake_interval = 6.0
+		for i in nodes.size():
+			var c := nodes[i]
+			c.size = c.custom_minimum_size
+			var at := spot(i)
+			c.position = at - c.size * 0.5
+			var reach := (size.x - 96.0) / 9.0
+			var way := Vector2(-reach if i > 3 else reach, 0.0)
+			if i == 3:
+				curve.add_point(at, -way, Vector2(46.0, 24.0))
+			elif i == 4:
+				curve.add_point(at, Vector2(46.0, -24.0), way)
+			else:
+				curve.add_point(at, -way, way)
+		_line = curve.get_baked_points()
+		_near = 0
+		if upto >= 0 and not nodes.is_empty():
+			var to := curve.get_closest_offset(spot(upto))
+			_near = clampi(int(to / 6.0) + 1, 0, _line.size())
+		queue_redraw()
+
+	func _process(dt: float) -> void:
+		t += dt
+		if here >= 0:
+			queue_redraw()
+
 	func _draw() -> void:
-		var last := Vector2.INF
-		for i in row.get_child_count():
-			var c: Control = row.get_child(i)
-			var at := row.position + c.position + Vector2(c.size.x * 0.5, c.size.y * 0.5)
-			if last != Vector2.INF:
-				draw_line(last, at, Kit.INK, 15.0, true)
-				draw_line(last, at, Kit.BUTTER if i <= upto else Color("6d6480"), 8.0, true)
-			last = at
+		if _line.size() < 2:
+			return
+		draw_polyline(_line, Kit.INK, 17.0, true)
+		draw_polyline(_line, Color("6d6480"), 10.0, true)
+		if _near > 1:
+			draw_polyline(_line.slice(0, _near), Kit.BUTTER, 10.0, true)
+		# footprints along the way
+		for i in range(4, _line.size(), 5):
+			draw_circle(_line[i], 1.9, Color(Kit.INK, 0.45 if i < _near else 0.3), true, -1.0, true)
 
 
 var _scroll: ScrollContainer
@@ -51,14 +99,14 @@ func _jump_to(i: int) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	@warning_ignore("integer_division")
-	var band := _bands[i / 5]
-	_scroll.scroll_vertical = int(band.position.y - 4.0) if i >= 5 else 0
+	var band := _bands[i / D.PER]
+	_scroll.scroll_vertical = int(band.position.y - 4.0) if i >= D.PER else 0
 
 ## The comic so far, to read again.
 func _story() -> Control:
 	var got := 0
 	for w in 5:
-		if Save.stars_of(w * 5 + 4) > 0:
+		if Save.beaten(w):
 			got += 1
 	var b := Kit.Chunky.new()
 	b.color = Kit.SEA_DARK
@@ -93,14 +141,14 @@ func _feast() -> Control:
 
 func _band(w: int) -> Control:
 	var world: Dictionary = D.WORLDS[w]
-	var open := Save.is_open(w * 5)
+	var open := Save.is_open(w * D.PER)
 	var p := PanelContainer.new()
 	p.mouse_filter = Control.MOUSE_FILTER_PASS
 	p.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	var s := Kit.style(Kit.INK, 20)
 	s.anti_aliasing = false
 	p.add_theme_stylebox_override("panel", s)
-	p.custom_minimum_size.y = 214.0
+	p.custom_minimum_size.y = 252.0
 	var pic := TextureRect.new()
 	pic.texture = Art.picture("worlds/map_" + world.id)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -122,9 +170,9 @@ func _band(w: int) -> Control:
 	head.add_child(Kit.heading(world.name, 24.0, Color.WHITE if open else Color("b9b0cc")))
 	if open:
 		var got := 0
-		for n in 5:
-			got += Save.stars_of(w * 5 + n)
-		var pill := Kit.pill("%d/15" % got, "star_on")
+		for n in D.PER:
+			got += Save.stars_of(w * D.PER + n)
+		var pill := Kit.pill("%d/%d" % [got, 3 * D.PER], "star_on")
 		head.add_child(pill[0])
 	else:
 		var l := Kit.label("Beat %s to get in." % D.MICE[_boss_of(w - 1)].name, 17, Color.WHITE, 1)
@@ -138,36 +186,40 @@ func _band(w: int) -> Control:
 	edge.add_theme_stylebox_override("panel", Kit.style(Color.TRANSPARENT, 20))
 	over.add_child(edge)
 	Kit.full(edge)
-	var row := Kit.hbox(0)
-	row.alignment = BoxContainer.ALIGNMENT_END
-	var path := Path.new()
-	path.row = row
-	over.add_child(path)
-	Kit.full(path)
-	over.add_child(row)
-	row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	row.offset_left = 12.0
-	row.offset_right = -12.0
-	row.offset_top = -96.0
-	row.offset_bottom = -12.0
-	for n in 5:
-		if n > 0:
-			row.add_child(Kit.gap())
-		row.add_child(_node(w * 5 + n))
-		if Save.is_open(w * 5 + n):
-			path.upto = row.get_child_count() - 1
-	row.sort_children.connect(path.queue_redraw)
+	var trail := Trail.new()
+	over.add_child(trail)
+	Kit.full(trail)
+	var now := Save.next_level()
+	for n in D.PER:
+		var i := w * D.PER + n
+		trail.put(_node(i))
+		if Save.is_open(i):
+			trail.upto = n
+		if i == now and open:
+			trail.here = n
+	if trail.here >= 0:
+		# the cat waits at the next level
+		var cat := Kit.icon("fur_" + String(Save.wear.fur), 46.0, "thumbs")
+		cat.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cat.pivot_offset = Vector2(23.0, 40.0)
+		trail.add_child(cat)
+		var sit := func() -> void: cat.position = trail.spot(trail.here) + Vector2(-23.0, -66.0)
+		trail.resized.connect(sit)
+		sit.call()
+		var tw := cat.create_tween().set_loops()
+		tw.tween_property(cat, "scale", Vector2(1.08, 0.92), 0.4).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(cat, "scale", Vector2(0.95, 1.06), 0.4).set_trans(Tween.TRANS_SINE)
 	return p
 
 static func _boss_of(w: int) -> String:
-	var waves: Array = String(D.WORLDS[w].levels[4].waves).split("|")
+	var waves: Array = String(D.WORLDS[w].levels[D.PER - 1].waves).split("|")
 	return waves[waves.size() - 1]
 
 func _node(i: int) -> Control:
 	var lv := D.level(i)
 	var open := Save.is_open(i)
 	var stars := Save.stars_of(i)
-	var wide := 74.0 if lv.boss else 62.0
+	var wide := 72.0 if lv.boss else 58.0
 	var b := Kit.Chunky.new()
 	b.radius = int(wide * 0.5)
 	b.custom_minimum_size = Vector2(wide, wide + 5.0)
@@ -189,14 +241,18 @@ func _node(i: int) -> Control:
 		b.body.add_child(Kit.label(str(lv.n + 1), 25, Color.WHITE if stars == 0 else Kit.INK, 2, HORIZONTAL_ALIGNMENT_CENTER))
 	else:
 		b.body.add_child(Kit.icon("lock", 28.0))
+	if open and lv.twist == "rush" and stars == 0:
+		var gift := Kit.icon("rush", 30.0)
+		b.add_child(gift)
+		gift.position = Vector2(wide - 22.0, -8.0)
 	if stars > 0:
 		var r := Kit.stars_row(stars, 25.0)
 		b.add_child(r)
 		r.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 		r.offset_left = -36.0
 		r.offset_right = 36.0
-		r.offset_top = -23.0
-		r.offset_bottom = 2.0
+		r.offset_top = -21.0
+		r.offset_bottom = 4.0
 	b.quiet = not open
 	b.pressed.connect(func() -> void:
 		if open:

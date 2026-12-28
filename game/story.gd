@@ -89,13 +89,15 @@ static func pages(id: String) -> Array:
 	if not id.begins_with("w"):
 		return PARTS[id]
 	var bits: Array = []
-	for i in range(int(id.substr(1)) * 5, int(id.substr(1)) * 5 + 5):
-		if PARTS.has("l%d" % i) and (seen("l%d" % i) or Save.stars_of(i) > 0):
-			bits.append(PARTS["l%d" % i][0][0])
+	var w := int(id.substr(1))
+	for n in D.PER:
+		var tale: String = D.WORLDS[w].levels[n].get("tale", "")
+		if PARTS.has(tale) and (seen(tale) or Save.stars_of(w * D.PER + n) > 0):
+			bits.append(PARTS[tale][0][0])
 	# two or three to a page
 	var out: Array = []
 	while not bits.is_empty():
-		var n := 3 if bits.size() in [3, 5] else mini(2, bits.size())
+		var n := 3 if bits.size() in [3, 5, 6, 7] else mini(2, bits.size())
 		out.append(bits.slice(0, n))
 		bits = bits.slice(n)
 	return out
@@ -107,8 +109,12 @@ static func title(id: String) -> String:
 
 ## The world of a bit between two levels, -1 for the other parts.
 static func world_of(id: String) -> int:
-	if id.begins_with("l"):
-		return floori(int(id.substr(1)) / 5.0)
+	if id[0] in ["l", "n"]:
+		for w in D.WORLDS.size():
+			for level: Dictionary in D.WORLDS[w].levels:
+				if level.get("tale", "") == id:
+					return w
+		return 0
 	return int(id.substr(1)) if id.length() == 2 and id.begins_with("w") else -1
 
 ## What there is to tell before this level: nothing the second time.
@@ -116,8 +122,8 @@ static func before(level: int) -> Array:
 	var out: Array = []
 	if not seen("start"):
 		out.append("start")
-	var bit := "l%d" % level
-	if level > 0 and PARTS.has(bit) and not seen(bit) and Save.stars_of(level) == 0:
+	var bit: String = D.level(level).tale if level >= 0 else ""
+	if PARTS.has(bit) and not seen(bit) and Save.stars_of(level) == 0:
 		out.append(bit)
 	return out
 

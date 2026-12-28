@@ -637,7 +637,7 @@ func _pet() -> void:
 	if Save.pets < PET_LIMIT:
 		Save.pets += 1
 		var worlds := 0
-		while worlds < 4 and Save.is_open(worlds * 5 + 5):
+		while worlds < 4 and Save.beaten(worlds):
 			worlds += 1
 		var n := roundi(D.WORLDS[worlds].mult)
 		Save.earn(n)

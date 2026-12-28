@@ -81,7 +81,7 @@ func start_over() -> void:
 	changed.emit()
 
 func to_dict() -> Dictionary:
-	return {"v": 1, "treats": treats, "stars": stars, "fails": fails, "training": training, "helpers": helpers, "toys": toys, "toy": toy,
+	return {"v": 2, "treats": treats, "stars": stars, "fails": fails, "training": training, "helpers": helpers, "toys": toys, "toy": toy,
 		"mods": mods, "owned": owned, "wear": wear, "dex": dex, "met": met, "new_mice": new_mice, "tips": tips, "fat": fat, "pets": pets,
 		"feast_best": feast_best, "feast_runs": feast_runs, "scores": scores, "board": board, "player": player, "totals": totals, "settings": settings, "seen_at": seen_at}
 
@@ -100,6 +100,8 @@ static func _list(v: Variant) -> Array:
 ## Whatever makes no sense is dropped, whatever is missing gets a default.
 func from_dict(raw: Dictionary) -> void:
 	reset()
+	if int(_num(raw.get("v"), 1.0)) < 2:
+		raw = _more_levels(raw)
 	treats = _num(raw.get("treats"), 0.0)
 	for i in D.LEVEL_COUNT:
 		var n := int(_num(_dict(raw.get("stars")).get(str(i), _dict(raw.get("stars")).get(i)), 0.0, 0.0, 3.0))
@@ -170,6 +172,23 @@ func from_dict(raw: Dictionary) -> void:
 			settings[k] = raw.settings[k]
 	seen_at = minf(Time.get_unix_time_from_system(), _num(raw.get("seen_at"), Time.get_unix_time_from_system()))
 
+## Up to version 0.3 a world had five levels, now it has eight. What somebody
+## has finished moves along to where that level is now.
+const MOVED := [[0, 1, 2, 4, 7], [0, 1, 3, 5, 7], [0, 2, 3, 5, 7], [0, 1, 3, 4, 7], [0, 1, 3, 5, 7]]
+
+func _more_levels(raw: Dictionary) -> Dictionary:
+	raw = raw.duplicate()
+	for part: String in ["stars", "fails", "scores"]:
+		var old := _dict(raw.get(part))
+		var new := {}
+		for i in 25:
+			var v: Variant = old.get(str(i), old.get(i))
+			if v != null:
+				@warning_ignore("integer_division")
+				new[str((i / 5) * D.PER + MOVED[i / 5][i % 5])] = v
+		raw[part] = new
+	return raw
+
 func load_file() -> void:
 	for p: String in [path, copy]:
 		if not FileAccess.file_exists(p):
@@ -219,8 +238,18 @@ func stars_of(i: int) -> int:
 func cleared_count() -> int:
 	return stars.size()
 
+## The highest level with a star, -1 if there is none yet.
+func furthest() -> int:
+	var top := -1
+	for i: int in stars:
+		top = maxi(top, i)
+	return top
+
 func is_open(i: int) -> bool:
-	return i == 0 or stars_of(i - 1) > 0
+	return i <= furthest() + 1
+
+func beaten(world: int) -> bool:
+	return stars_of(D.boss_of(world)) > 0
 
 func next_level() -> int:
 	for i in D.LEVEL_COUNT:

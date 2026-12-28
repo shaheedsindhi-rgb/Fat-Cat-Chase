@@ -225,7 +225,7 @@ func _note() -> String:
 		return "You have treats to spend. Training makes the cat faster."
 	if Story.seen("start"):
 		for w in 5:
-			if Save.stars_of(w * 5 + 4) == 0:
+			if not Save.beaten(w):
 				return Story.GOALS[w]
 	return ""
 

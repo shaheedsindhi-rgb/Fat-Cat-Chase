@@ -35,7 +35,7 @@ static func ahead(g: Chase) -> float:
 
 ## What to press this instant: how many taps, and whether to jump or throw.
 func decide(g: Chase, dt: float) -> Dictionary:
-	var do := {"taps": 0, "jump": false, "toy": false}
+	var do := {"taps": 0, "jump": false, "toy": false, "slam": false}
 	if g.phase == "snack":
 		return do
 	t += dt
@@ -55,10 +55,12 @@ func decide(g: Chase, dt: float) -> Dictionary:
 	var high_to := 99.0
 	var low_wait := 0.3
 	for p in g.props:
-		if p.state != "ok" or p.x - c.x > far:
+		if p.state != "ok" or p.x - c.x > far or p.type in ["shelf", "bounce"] or (c.on != null and p.x < c.on.x + c.on.w):
 			continue
 		var half := p.w * 0.36
 		var d := ((p.x - half) - (c.x + 30.0)) / sp
+		if p.type == "gap":
+			d = ((p.x - p.w * 0.5) - (c.x - 4.0)) / sp
 		if p.type == "high":
 			var till := ((p.x + half) - (c.x - 20.0)) / sp
 			var n := _notice(p.id)
@@ -72,7 +74,7 @@ func decide(g: Chase, dt: float) -> Dictionary:
 				low_wait = n.press
 	# two close together need a later jump
 	for p in g.props:
-		if p.state == "ok" and p.type != "high":
+		if p.state == "ok" and p.type in ["solid", "slip", "goo"]:
 			var d := ((p.x - p.w * 0.36) - (c.x + 30.0)) / sp
 			if d > low_at + 0.05 and d < low_at + 0.55:
 				low_wait = minf(low_wait, 0.18)
@@ -84,6 +86,8 @@ func decide(g: Chase, dt: float) -> Dictionary:
 			need = true
 	for z in g.hazards:
 		if z.dead or z.x - c.x > far + 40.0:
+			continue
+		if z.kind == "rock" and z.h > 170.0:
 			continue
 		var rel := sp - z.vx
 		var d := (z.x - (c.x + g.front() - 16.0)) / maxf(60.0, rel)
@@ -119,6 +123,17 @@ func decide(g: Chase, dt: float) -> Dictionary:
 		if g.charge >= 1.0 and toy_wait <= 0.0 and gap < 330.0 and gap > 30.0 and g.touchable(m) and m.freeze <= 0.0 and m.stun <= 0.0:
 			do.toy = true
 			toy_wait = 0.4
+	# shelves: some like to climb, and a mouse up there is a good reason
+	for l in g.ledges:
+		var d := (l.x - (c.x + 10.0)) / sp
+		if c.ground and l.h > c.h + 40.0 and l.h < c.h + 130.0 and d > -0.9 * l.w / sp and d < 0.24:
+			var n := _notice("l%d" % l.id)
+			var up: bool = m != null and m.h > 60.0 and m.type != "float"
+			if not n.has("keen"):
+				n.keen = rng.randf() < 0.25 + 0.5 * skill
+			if (n.keen and d > -0.12) or (up and rng.randf() < dt * 4.0):
+				need = true
+	do.slam = c.on != null and m != null and m.h < c.h - 60.0 and g.gap_to(m) < 60.0 and rng.randf() < dt * 5.0 * skill
 	idle_jump -= dt
 	if idle_jump <= 0.0 and c.ground and low_at > 1.2:
 		idle_jump = rng.randf_range(3.0, 9.0)

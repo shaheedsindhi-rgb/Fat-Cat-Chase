@@ -28,6 +28,8 @@ func play(level: int, stats: D.Stats, toy: String, lv: int, seed_: int, rate: fl
 			g.use_toy()
 		if do.jump:
 			g.jump()
+		if do.slam:
+			g.slam()
 		g.step(dt)
 		for e: Dictionary in g.events:
 			if e.type == "bonk":
@@ -40,7 +42,7 @@ func play(level: int, stats: D.Stats, toy: String, lv: int, seed_: int, rate: fl
 		if not (is_finite(g.cat.x) and is_finite(g.cat.v) and is_finite(g.cat.h)):
 			bad = "NaN"
 			break
-		if g.mice.size() > 12 or g.props.size() > 60 or g.pickups.size() > 240 or g.hazards.size() > 60 or g.shots.size() > 20:
+		if g.mice.size() > 12 or g.props.size() > 90 or g.pickups.size() > 420 or g.hazards.size() > 60 or g.shots.size() > 20:
 			bad = "too many things: mice %d props %d pickups %d hazards %d shots %d" % [g.mice.size(), g.props.size(), g.pickups.size(), g.hazards.size(), g.shots.size()]
 			break
 		if g.health < 0 or g.health > g.health_max or g.combo < 1 or g.combo > (Chase.TOP_COMBO if level >= 0 else Chase.FEAST_COMBO):
@@ -58,6 +60,7 @@ func _init() -> void:
 ## What someone who shops sensibly has bought by the time they reach a level.
 func _outfit(level: int) -> Array:
 	var training := {}
+	level = int(level * 0.62)
 	for id: String in D.TRAINING:
 		training[id] = mini(D.TRAINING[id].max, int(level * {"paws": 0.55, "legs": 0.5, "lungs": 0.45, "belly": 0.35, "pounce": 0.25, "toys": 0.25}[id]))
 	return [training, {"kitten": mini(10, level / 3)}, D.TOY_ORDER[mini(4, level / 5)], 1 + level / 8]
@@ -223,7 +226,7 @@ func fuzz(games := 700) -> void:
 
 ## How long does the endless mode last, and what does it score?
 func feast() -> void:
-	for lv: int in [0, 3, 8, 16, 24]:
+	for lv: int in [0, 4, 11, 27, 39]:
 		var fit := _outfit(lv)
 		var line := "outfit of level %2d: " % lv
 		for who: Array in PEOPLE:
@@ -283,7 +286,7 @@ func blind() -> void:
 
 ## The bosses only: how long they last and how often they hit back.
 func duels() -> void:
-	for lv in [4, 9, 14, 19, 24]:
+	for lv in [7, 15, 23, 31, 39]:
 		var fit := _outfit(lv)
 		var line := "%s:" % D.level(lv).name
 		for who: Array in PEOPLE + [["never jumps", 6.0, -1.0], ["mashes", 9.0, -1.0]]:

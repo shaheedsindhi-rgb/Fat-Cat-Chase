@@ -20,7 +20,12 @@ const SHARDS := {
 	"crate": [Color("d9a35c"), Color("94612d")], "barrel": [Color("e0a52e"), Color("a8e05f")], "pipe": [Color("5b8f8a"), Color("8fc4ba")],
 	"cheeserock": [Color("ffd24a"), Color("e09f2c")], "dish": [Color("eef3f9"), Color("ff6a55")],
 	"pan": [Color("565a72"), Color("7f86a3")], "hive": [Color("f0b53d"), Color("e0a02e"), Color("b97a1c")], "tyre": [Color("4a4560"), Color("a8e05f")],
-	"mound": [Color("a9744c"), Color("7d5233")],
+	"mound": [Color("a9744c"), Color("7d5233")], "rock": [Color("8d7fa8"), Color("66597f")],
+	"cup": [Color("ff6a55"), Color.WHITE], "vase": [Color("4aa8e8"), Color("dff3ff"), Color("ff8fb1")], "jar": [Color("cdeefa"), Color("e8743b")],
+	"plant": [Color("e0763f"), Color("5cc36a")], "birdhouse": [Color("8fd3d6"), Color("ff6a55")], "jug": [Color("eafaff"), Color("ffe14d")],
+	"bottle": [Color("58c08a"), Color("9be3bd")], "cactus": [Color("e0763f"), Color("5cb86a")], "radio": [Color("ff6a8a"), Color("dfe6ef")],
+	"duckling": [Color("ffd84d"), Color("ff8a2e")], "boot": [Color("8a5a3a"), Color("b07a4f")], "flask": [Color("e8f4ff"), Color("b06bff")],
+	"sprout": [Color("9fb0d6"), Color("c9a0ff")], "rover": [Color("eef3f9"), Color("4cc9f0")], "lamp": [Color("5a2f9c"), Color("ffd84d")],
 	"ufo": [Color("c3cede"), Color("a9f0e4"), Color("8ddc6f")], "wash": [Color("ff8f7a"), Color("fff3dc")]}
 const SHADE := Color(0.12, 0.055, 0.2, 0.28)
 
@@ -507,11 +512,14 @@ func on(e: Dictionary) -> void:
 			say("FAKE!", e.m.x, 116.0, 22.0, Color("cfc7ff"))
 		"groundhit":
 			Sound.play("groundhit")
-			var colors: Dictionary = {"blob": [Color("ffd24a"), Color("eda92c")], "clod": [Color("8a5a3a"), Color("64402a")], "rocket": [Color("ffb02e"), Color("ff5f4c")], "wheel": [Color("ffd24a"), Color("f2b531")]}
+			var colors: Dictionary = {"blob": [Color("ffd24a"), Color("eda92c")], "clod": [Color("8a5a3a"), Color("64402a")], "rocket": [Color("ffb02e"), Color("ff5f4c")], "wheel": [Color("ffd24a"), Color("f2b531")], "rock": [Color("8d7fa8"), Color("ff9a2e"), Color("66597f")]}
 			burst("blob", e.z.x, maxf(4.0, e.z.h), 6, 160.0, 6.0, colors.get(e.z.kind, [Color("e6e0d0")]))
-			if e.z.kind == "rocket":
-				jolt(5.0)
+			if e.z.kind in ["rocket", "rock"]:
+				jolt(5.0 if e.z.kind == "rocket" else 9.0)
 				dust(e.z.x, 4.0, 8, 0.0, 10.0)
+				if e.z.kind == "rock":
+					Sound.play("stomp")
+					bit("ring", e.z.x, 3.0, 0.35, 120.0, Color(1.0, 0.9, 0.7, 0.8))
 		"stompguard":
 			Sound.play("hurt")
 			say("+" + D.fmt(e.got), e.z.x, 74.0, 18.0, GOLD)
@@ -540,6 +548,57 @@ func on(e: Dictionary) -> void:
 			shout("GOLDIE GOT AWAY" if e.m.type == "gold" else "IT GOT AWAY", 25.0, Color("ffb3a6"), 1.2)
 			hole_x = e.m.hole
 			hole_t = 0.0
+		"bounce":
+			Sound.play("spring")
+			Save.buzz(22)
+			sv += 5.0
+			jig_v.y += 120.0
+			flip = 1.0
+			bit("ring", e.p.x, 20.0, 0.35, 80.0, Color(1.0, 1.0, 1.0, 0.9))
+			dust(e.p.x, 6.0, 8, 0.0, 8.0, 200.0)
+			if e.p.skin == "kitchen":
+				say("DING!", e.p.x + 20.0, 96.0, 20.0, GOLD, 0.7)
+				for i in 2:
+					bit("toast", e.p.x - 11.0 + i * 22.0, 34.0, 1.3, 11.0, Color.WHITE, c.ve * (0.35 + 0.4 * i), 560.0 + 90.0 * i, 1150.0, randf_range(-6.0, 6.0))
+			else:
+				say(["BOING!", "WHEEE!", "UP!"][randi() % 3], e.p.x + 20.0, 96.0, 20.0, Color("8fe3ff"), 0.7)
+		"knock":
+			var o: Chase.Thing = e.p
+			Sound.play("clink", randf_range(0.85, 1.25))
+			o.vx = c.ve * randf_range(0.5, 0.95) + randf_range(20.0, 90.0)
+			o.fly = randf_range(120.0, 230.0)
+			o.tumbling = true
+			if e.p.shelf.gone == 1:
+				say(["OOPS", "MY BAD", "WHOOPS", "GRAVITY!", "NOT ME"][randi() % 5], o.x + 20.0, o.h + 70.0, 17.0, Color("ffe9c0"), 0.75)
+		"sweep":
+			Sound.play("star2")
+			shout("CLEAN SWEEP! +" + D.comma(e.got), 27.0, GOLD, 1.1)
+		"close":
+			Sound.play("whoosh", 1.25)
+			say("CLOSE! +" + D.comma(e.got), c.x + 10.0, c.h + 96.0, 17.0, Color("8fe3ff"), 0.75)
+		"smooth":
+			Sound.play("star1")
+			shout("%d IN A ROW! +%s" % [e.n, D.comma(e.got)], 25.0, Color("8fe3ff"), 0.95)
+		"fall":
+			var wet: bool = e.p.skin in ["garden", "sewer"]
+			Sound.play("splash" if wet else "slip")
+			var colors := {"garden": [Color("8fd8ff"), Color("d8f4ff")], "sewer": [Color("a8e05f"), Color("79b63c")]}
+			if wet:
+				burst("blob", c.x + 10.0, 6.0, 18, 300.0, 8.0, colors[e.p.skin], 760.0, 0.8)
+			else:
+				dust(c.x, 0.0, 10, 0.0, 9.0, 220.0)
+		"shield":
+			Sound.play("bubble")
+			say("BUBBLE!", c.x + 30.0, 124.0, 21.0, Color("a9f0ff"))
+			burst("bubble", c.x + 20.0, 50.0, 7, 90.0, 9.0, [Color("e9fbff")], -50.0, 0.8)
+		"shieldpop":
+			Sound.play("pop")
+			Save.buzz(20)
+			jolt(4.0)
+			say("POP! SAFE", c.x + 30.0, 118.0, 21.0, Color("a9f0ff"))
+			burst("bubble", c.x + 10.0, c.h + 44.0, 12, 210.0, 9.0, [Color("e9fbff")], 0.0, 0.6)
+			bit("ring", c.x + 6.0, c.h + 40.0, 0.3, 90.0, Color("e9fbff"))
+		"rockfall": Sound.play("rockfall")
 		"zoomies":
 			Sound.play("zoomies")
 			shout("ZOOMIES!", 44.0, Color("ffe14d"), 1.1)
@@ -632,11 +691,18 @@ func _digest(dt: float) -> void:
 		eaten_t += dt
 		if before < GULP_AT and eaten_t >= GULP_AT:
 			sv += 1.3
+			Sound.play("gulp", randf_range(0.92, 1.1))
 		elif before < GULP_AT + GULP_FOR * 0.8 and eaten_t >= GULP_AT + GULP_FOR * 0.8:
 			# it lands in the belly
 			sv -= 1.5 + fat
 			jig_v.y += 70.0 + 60.0 * fat
 			fat_v += 0.5
+			if randf() < 0.16 and g.phase == "run":
+				Sound.play("burp", randf_range(0.9, 1.15) - 0.12 * minf(1.5, fat))
+				feel("happy", 0.6)
+				var at := g.cat.x + 74.0 + 14.0 * minf(1.0, fat)
+				say("BURP", at + 14.0, g.cat.h + 66.0, 15.0, Color("d6ff9a"), 0.8)
+				dust(at, g.cat.h + 44.0, 4, g.cat.ve + 60.0, 5.0, 40.0, Color(0.84, 1.0, 0.6, 0.7))
 		elif eaten_t > GULP_AT + GULP_FOR:
 			eaten_t = -1.0
 	for i in range(meals.size() - 1, -1, -1):
@@ -729,6 +795,18 @@ func update(dt: float, moving: bool) -> void:
 	if hole_t >= 0.0:
 		hole_t = hole_t + dt if hole_t < 3.0 else -1.0
 	for p in g.props:
+		if p.shelf != null and p.tumbling:
+			# down it goes, and in a thousand pieces
+			p.fly -= 1150.0 * dt
+			p.off += p.fly * dt
+			p.slide += p.vx * dt
+			p.turn += (5.0 + p.id % 5) * dt
+			if p.h + p.off < 8.0:
+				p.tumbling = false
+				p.state = "broken"
+				Sound.play("crash", randf_range(0.85, 1.2))
+				burst("shard", p.x + p.slide, 8.0, 7, 210.0, 6.0, SHARDS.get(p.kind, [Color.WHITE]), 700.0, 0.6, p.vx * 0.5)
+			continue
 		if p.tumbling:
 			p.fly -= 900.0 * dt
 			p.off = maxf(0.0, p.off + p.fly * dt)
@@ -900,7 +978,13 @@ func _paint_world(ci: CanvasItem) -> void:
 		if is_finite(m.hole) and _seen(m.hole):
 			p.img_at(Art.things, "hole", _x(m.hole), 0.0, 1.6 if m.boss else 1.0)
 	for o in g.props:
-		if o.state != "broken" and _seen(o.x + o.slide):
+		if o.type == "gap" and _seen(o.x, 90.0 + o.w * 0.5):
+			_paint_gap(p, o)
+	for o in g.ledges:
+		if _seen(o.x + o.w * 0.5, o.w * 0.5 + 60.0):
+			_paint_ledge(p, o)
+	for o in g.props:
+		if o.state != "broken" and o.type != "gap" and _seen(o.x + o.slide):
 			_paint_prop(p, o)
 	for o in g.pickups:
 		if _seen(o.x):
@@ -927,13 +1011,141 @@ func _paint_prop(p: Pen, o: Chase.Thing) -> void:
 	if o.type == "high":
 		_paint_high(p, o, x)
 		return
+	if o.type == "bounce":
+		_paint_bounce(p, o, x)
+		return
 	if o.type == "solid":
 		p.oval(x, 2.0, o.w * 0.62, 5.0, Color(SHADE, 0.25))
 	p.push()
-	p.move(x, -o.off)
+	p.move(x, -o.h - o.off)
+	if o.shelf != null:
+		if o.state == "ok":
+			# trembles when the cat comes near
+			var near := clampf(1.0 - absf(o.x - g.cat.x - 60.0) / 130.0, 0.0, 1.0) if g.cat.on == o.shelf else 0.0
+			p.turn(sin(t * 34.0 + o.id) * 0.07 * near)
+		else:
+			p.move(0.0, -14.0)
+			p.turn(o.turn)
+			p.move(0.0, 14.0)
+		p.img(Art.things, "knock_" + o.kind)
+		p.pop()
+		return
 	p.turn(o.turn)
 	paint_kind(p, o.kind, t + o.id * 0.7)
 	p.pop()
+
+## A shelf: two ends, as many middles as it takes, and what holds it up.
+func _paint_ledge(p: Pen, o: Chase.Thing) -> void:
+	var s := Art.things
+	var id := "ledge_" + o.skin
+	var x := _x(o.x)
+	var y := -o.h
+	if o.skin == "moon":
+		y += sin(t * 1.3 + o.id) * 2.0
+	var right := w / zoom + 20.0
+	for i in maxi(1, int(o.w / 170.0)):
+		var at := x + 70.0 + i * 170.0
+		if at > -60.0 and at < right:
+			p.push()
+			p.move(at, y)
+			if o.skin in ["garden", "roofs"]:
+				# reaches the floor however high the shelf is
+				p.size(1.0, o.h / 98.0)
+			p.img(s, id + "_s")
+			p.pop()
+	p.oval(x + o.w * 0.5, 2.0, o.w * 0.48, 4.0, Color(SHADE, 0.12))
+	var from := x + 40.0
+	var to := x + o.w - 40.0
+	var n := maxi(1, roundi((to - from) / 80.0))
+	var k := (to - from) / (n * 80.0)
+	for i in n:
+		var at := from + i * 80.0 * k
+		if at > -90.0 and at < right:
+			p.push()
+			p.move(at, y)
+			p.size(k * 1.004, 1.0)
+			p.img(s, id + "_m")
+			p.pop()
+	p.img_at(s, id + "_l", x, y)
+	p.img_at(s, id + "_r", to, y)
+
+func _paint_bounce(p: Pen, o: Chase.Thing, x: float) -> void:
+	p.oval(x, 2.0, 34.0, 5.0, Color(SHADE, 0.25))
+	# squashed flat, then up with a wobble
+	var q := o.t
+	var k := 1.0 + 0.03 * sin(t * 4.0 + o.id)
+	if q < 1.2:
+		k = 1.0 - 0.62 * exp(-q * 5.0) * cos(q * 24.0)
+	p.push()
+	p.move(x, 0.0)
+	p.size(1.0 / sqrt(maxf(0.3, k)), k)
+	p.img(Art.things, "bounce_" + o.skin)
+	p.pop()
+	if q > 1.0:
+		# this way up
+		var up := fposmod(t * 1.6, 1.0)
+		for i in 2:
+			var a := 1.0 - absf(fposmod(up + i * 0.5, 1.0) * 2.0 - 1.0)
+			var y := -48.0 - 26.0 * fposmod(up + i * 0.5, 1.0)
+			p.stroke(PackedVector2Array([Vector2(x - 9.0, y + 7.0), Vector2(x, y), Vector2(x + 9.0, y + 7.0)]), 7.5, Color(D.INK, a * 0.9))
+			p.stroke(PackedVector2Array([Vector2(x - 9.0, y + 7.0), Vector2(x, y), Vector2(x + 9.0, y + 7.0)]), 3.6, Color(1, 1, 1, a))
+
+## A hole in the floor, the way each world has them.
+func _paint_gap(p: Pen, o: Chase.Thing) -> void:
+	var x0 := _x(o.x - o.w * 0.5)
+	var x1 := _x(o.x + o.w * 0.5)
+	var deep := (vh - ground) / zoom + 20.0
+	match o.skin:
+		"garden":
+			# a pond across the path
+			var mid := (x0 + x1) * 0.5
+			p.oval(mid, 26.0, o.w * 0.62, 33.0, Color("7a5230"))
+			p.oval(mid, 27.0, o.w * 0.57, 28.0, Color("3f9fdc"))
+			p.oval(mid, 31.0, o.w * 0.5, 22.0, Color("5cc0f2"))
+			for i in 3:
+				var q := fposmod(t * 0.35 + i / 3.0, 1.0)
+				p.stroke(PackedVector2Array([Vector2(mid - o.w * 0.3 * q, 18.0 + i * 11.0), Vector2(mid + o.w * 0.3 * q, 18.0 + i * 11.0)]), 2.2, Color(1, 1, 1, 0.6 * (1.0 - q)))
+			p.oval(mid + o.w * 0.24, 38.0, 15.0, 6.0, D.INK)
+			p.oval(mid + o.w * 0.24, 37.0, 13.0, 4.6, Color("5cb85c"))
+			p.img_at(Art.things, "duck", mid - o.w * 0.12 + sin(t * 0.9 + o.id) * 8.0, 20.0 + sin(t * 2.2) * 1.5, 0.52)
+		"roofs":
+			# straight down between two houses
+			p.fade_rect(x0, -3.0, x1 - x0, deep, Color("4a2a6e"), Color("1a0f38"))
+			for i in 5:
+				var y := 60.0 + i * 74.0
+				p.rect(x0 + 16.0, y, 13.0, 18.0, Color(1.0, 0.82, 0.45, 0.55 - i * 0.09))
+				if x1 - x0 > 100.0:
+					p.rect(x1 - 34.0, y + 34.0, 13.0, 18.0, Color(1.0, 0.82, 0.45, 0.5 - i * 0.09))
+			for x: float in [x0, x1]:
+				p.fade_rect(x - 5.0 if x == x0 else x - 5.0, 0.0, 10.0, deep, Color("e58c86"), Color("6c2c50"))
+				p.rect(x - 9.0, -5.0, 18.0, 13.0, D.INK)
+				p.rect(x - 6.6, -2.8, 13.2, 8.6, Color("ffb8a4"))
+		"sewer":
+			# the ledge has broken off, slime below
+			p.fade_rect(x0, -2.0, x1 - x0, 104.0, Color("16304a"), Color("2f6b4a"))
+			p.rect(x0, 58.0, x1 - x0, 44.0, Color("6fbf45"))
+			for i in 4:
+				var bx := lerpf(x0 + 12.0, x1 - 12.0, (i + 0.5) / 4.0)
+				p.oval(bx, 59.0 + sin(t * 2.4 + i * 1.7) * 2.4, (x1 - x0) * 0.17, 6.0, Color("a8e05f"))
+			var bub := fposmod(t * 0.8 + o.id * 0.3, 1.0)
+			p.oval(lerpf(x0, x1, 0.4), 62.0 - bub * 14.0, 5.0 * bub + 2.0, 5.0 * bub + 2.0, Color("d6ff9a", 1.0 - bub))
+			for x: float in [x0, x1]:
+				var k := -1.0 if x == x0 else 1.0
+				p.ci.draw_set_transform_matrix(p.m)
+				p.ci.draw_colored_polygon(PackedVector2Array([Vector2(x, -2.0), Vector2(x - k * 9.0, 14.0), Vector2(x - k * 2.0, 26.0), Vector2(x - k * 11.0, 42.0), Vector2(x, 60.0)]), Color("5c6a8a"))
+				p.rect(x - 2.0, -2.0, 4.0, 62.0, Color("2c3550"))
+		_:
+			# a crack that goes all the way through the cheese
+			p.fade_rect(x0, -2.0, x1 - x0, deep, Color("8a4a12"), Color("1d0d2e"))
+			for x: float in [x0, x1]:
+				var k := -1.0 if x == x0 else 1.0
+				p.ci.draw_set_transform_matrix(p.m)
+				var pts := PackedVector2Array([Vector2(x + k * 3.0, -2.0)])
+				for i in 7:
+					pts.append(Vector2(x - k * (4.0 + 9.0 * ((i * 7 + o.id) % 3)), 16.0 + i * deep / 6.5))
+				pts.append(Vector2(x + k * 3.0, deep))
+				p.ci.draw_colored_polygon(pts, Color("e09f2c"))
+				p.rect(x - 4.0, -2.0, 8.0, 8.0, Color("fff0a0"))
 
 ## Hangs from a rope that goes up and out of sight, and swings when bumped.
 func _paint_high(p: Pen, o: Chase.Thing, x: float) -> void:
@@ -1009,6 +1221,7 @@ func _paint_pickup(p: Pen, o: Chase.Thing) -> void:
 			p.oval(0.0, 0.0, 15.0, 15.0, Color("ffe37a"))
 			p.word("x2", 0.0, 7.5, 15.0, Color("ff5135"), false, 0.16)
 			p.pop()
+		"bubble": p.img_at(Art.things, "bubble", x, -o.h + sin(o.t * 2.6) * 6.0, 1.0 + 0.05 * sin(o.t * 5.0))
 		_:
 			var y := -o.h + sin(o.t * 3.0) * 4.0
 			p.oval(x, y, 25.0, 25.0, Color(0.79, 1.0, 0.6, 0.35 + 0.15 * sin(o.t * 6.0)) if o.kind == "catnip" else Color(1, 1, 1, 0.4))
@@ -1024,6 +1237,21 @@ func _paint_hazard(p: Pen, z: Chase.Thing) -> void:
 			p.oval(x, 1.0, 26.0, 3.0, Color(SHADE, 0.25))
 			p.img_at(Art.things, "shock_%d" % clampi(int(z.t * 14.0), 0, 2), x, 0.0, 1.0 + 0.06 * sin(z.t * 30.0))
 		"wheel": p.img_at(Art.things, "wheel", x, -z.r, 1.0, -z.t * 9.0)
+		"rock":
+			# its shadow grows until it lands
+			var q := clampf(1.0 - z.h / 640.0, 0.0, 1.0)
+			p.oval(x, 3.0, 14.0 + 26.0 * q, 3.0 + 5.0 * q, Color(0.75, 0.1, 0.05, 0.25 + 0.4 * q))
+			p.img_at(Art.things, "warn", x, -34.0, 0.9 + 0.16 * sin(t * 24.0), 0.0, Color(1, 1, 1, 1.0 - smoothstep(0.75, 0.95, q)))
+			p.push()
+			p.move(x, -z.h)
+			p.push()
+			p.move(0.0, -24.0)
+			p.size(1.0, 1.0 + 0.16 * sin(t * 40.0))
+			p.img(Art.things, "flame")
+			p.pop()
+			p.turn(sin(t * 9.0) * 0.12)
+			p.img(Art.things, "prop_rock_0")
+			p.pop()
 		"guard":
 			p.push()
 			p.move(x, 0.0)
@@ -1102,7 +1330,10 @@ func _paint_cat(p: Pen) -> void:
 		o.phase = 0.2 + 0.05 * sin(t * 9.0)      # paws in the air, still twitching
 	var s := 1.0 - minf(0.5, c.h / 420.0)
 	# darker in the air, so you can see where it will land
-	p.oval(x + 6.0, 3.0, (42.0 + 16.0 * minf(1.4, fat)) * s, (7.0 + 1.5 * air) * s, Color(SHADE, 0.3 + 0.22 * air))
+	var under := g.floor_under(c.x - 8.0, c.x + 26.0, c.h + 2.0, -1.0)
+	var low := under.h if under != null else 0.0
+	s = 1.0 - minf(0.5, (c.h - low) / 420.0)
+	p.oval(x + 6.0, 3.0 - low, (42.0 + 16.0 * minf(1.4, fat)) * s, (7.0 + 1.5 * air) * s, Color(SHADE, 0.3 + 0.22 * air))
 	if g.zooming() or c.boost > 0.0:
 		var ghost := CatArt.Look.new()
 		for k: String in ["fur", "fat", "t", "run", "air", "rise", "tilt", "sx", "sy", "mood", "wag", "ears", "flop"]:
@@ -1144,6 +1375,17 @@ func _paint_cat(p: Pen) -> void:
 	CatArt.draw_run(p, o)
 	p.alpha = 1.0
 	p.pop()
+	if g.shield:
+		var r := 62.0 + 16.0 * minf(1.4, fat)
+		var mid := Vector2(x + 9.0, -c.h - 40.0 - 9.0 * minf(1.4, fat))
+		var k := 1.0 + 0.03 * sin(t * 5.0)
+		p.oval(mid.x, mid.y, r * k, r / k, Color(0.56, 0.92, 1.0, 0.16))
+		p.push()
+		p.move(mid.x, mid.y)
+		p.size(r * k / 50.0, r / k / 50.0)
+		p.img(Art.bits, "ring", Color(0.9, 0.99, 1.0, 0.75))
+		p.pop()
+		p.stroke(Pen.quad(mid + Vector2(-r * 0.68, -r * 0.24), mid + Vector2(-r * 0.62, -r * 0.62), mid + Vector2(-r * 0.2, -r * 0.7), 6), 6.0, Color(1, 1, 1, 0.8))
 	if c.slow > 0.0:
 		for i in 3:
 			p.oval(x - 20.0 + i * 24.0, -4.0 - absf(sin(t * 2.0 + i * 2.1)) * 5.0, 11.0, 5.0, Color(1.0, 0.82, 0.29, minf(1.0, c.slow * 2.0)))
@@ -1267,6 +1509,7 @@ func _paint_bits(p: Pen) -> void:
 			"heart": p.img_at(art, "heart", x, y, b.size / 11.0, 0.0, Color(c, minf(1.0, q * 2.0)))
 			"bubble": p.img_at(art, "bubble", x, y, b.size / 12.0 * (1.2 - q * 0.4), 0.0, Color(c, q))
 			"bone": p.img_at(Art.things, "bonebit", x, y, 0.84, b.rot, Color(1, 1, 1, minf(1.0, q * 2.0)))
+			"toast": p.img_at(Art.things, "toast", x, y, b.size / 11.0, b.rot, Color(1, 1, 1, minf(1.0, q * 4.0)))
 			"treat": p.img_at(Art.things, "treat", x, y, b.size / 11.0, b.rot, Color(1, 1, 1, minf(1.0, q * 3.0)))
 			"ember": p.oval(x, y, b.size * q, b.size * q, Color("ffe14d") if q > 0.6 else (Color("ff9a2e") if q > 0.3 else Color("ff5f4c")))
 			"pawprint":

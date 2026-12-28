@@ -14,6 +14,10 @@ const HEAT := 0.02            ## mice run this much faster for each step of it
 const SLOWEST := 0.62         ## the share of its speed that a mouse waits for you at
 const QUICK := 0.36           ## caught within this share of its time is quick
 const DOUBLE_TIME := 8.0      ## seconds a x2 coin lasts
+const SHELF := 96.0           ## how high the first shelf is, within one jump
+const SHELF_2 := 190.0        ## and the one above it
+const CLIMBERS := ["squeak", "dash", "gold", "ninja", "boing", "sling"] ## mice that like it up there
+const LATE := 30.0            ## jumping this close to something is a close call
 
 
 class Cat:
@@ -36,6 +40,8 @@ class Cat:
 	var buffer := 0.0     ## a jump pressed a moment too early
 	var slam := false
 	var wiggle := 0.0
+	var on: Thing = null  ## the shelf it stands on
+	var late := 0.0       ## just ran off an edge: a jump still counts
 
 
 class Mouse:
@@ -86,6 +92,7 @@ class Mouse:
 	var thud_at := 0.0
 	var beam: Thing = null
 	var dead := false
+	var asked: Thing = null    ## the last shelf it made up its mind about
 
 	func set_act(name: String, time: float) -> void:
 		act = name
@@ -125,6 +132,13 @@ class Thing:
 	var slide := 0.0
 	var turn := 0.0
 	var tumbling := false
+	# shelves and what stands on them
+	var shelf: Thing = null
+	var skin := ""           ## the world it was made for
+	var items := 0
+	var gone := 0
+	var near := false          ## the cat jumped at the last moment
+	var passed := false
 
 
 var level: Dictionary = {}
@@ -164,6 +178,11 @@ var mice: Array[Mouse] = []
 var props: Array[Thing] = []
 var pickups: Array[Thing] = []
 var hazards: Array[Thing] = []
+var ledges: Array[Thing] = []
+var smooth := 0               ## jumped over this many things in a row without a bump
+var shield := false           ## a bubble that takes one bump
+var rock_t := 3.0             ## seconds to the next falling rock
+var knocked := 0              ## things pushed off shelves
 var shots: Array[Thing] = []
 var next_id := 1
 var gen_x := 520.0
@@ -180,7 +199,7 @@ var total := 0
 var waves: Array = []
 
 
-## level_index 0 to 24, or -1 for Midnight feast.
+## level_index 0 to 39, or -1 for Midnight feast.
 func _init(level_index: int, p_stats: D.Stats, p_toy: String, p_toy_lv: int, rng_seed: int) -> void:
 	stats = p_stats
 	toy = p_toy
@@ -188,7 +207,11 @@ func _init(level_index: int, p_stats: D.Stats, p_toy: String, p_toy_lv: int, rng
 	rng.seed = rng_seed
 	endless = level_index < 0
 	if not endless:
-		D.apply_twist(stats, D.level(level_index).twist)
+		var facts := D.level(level_index)
+		D.apply_twist(stats, facts.twist)
+		stats.shelf = facts.shelf
+		stats.bounce = facts.bounce
+		stats.gap = facts.gap
 	cat.fat = stats.fat_start
 	fat_max = stats.fat_start
 	health = stats.lives * 2
@@ -242,6 +265,8 @@ func _set_combo(n: int) -> void:
 
 ## Takes half hearts away. Returns false if that was the last of them.
 func _ouch(halves: int, why: String) -> bool:
+	if stats.rush:
+		return true                          # nothing to lose in a treat rush
 	health = maxi(0, health - halves)
 	if health > 0:
 		return true
@@ -281,7 +306,7 @@ func _any_mouse() -> bool:
 
 func _enlist(code: String, wave: int) -> Dictionary:
 	var parts := code.split("+")
-	var entry := {"type": parts[0], "trait": parts[1] if parts.size() > 1 else "", "status": "waiting", "wave": wave, "bonus": parts[0] == "gold"}
+	var entry := {"type": parts[0], "trait": parts[1] if parts.size() > 1 else "", "status": "waiting", "wave": wave, "bonus": parts[0] == "gold" and not stats.rush}
 	roster.append(entry)
 	if not entry.bonus:
 		total += 1
@@ -326,7 +351,7 @@ func jump() -> bool:
 	if cat.stun > 0.12:
 		cat.buffer = 0.14
 		return false
-	if cat.ground:
+	if cat.ground or cat.late > 0.0:
 		return _take_off(1.0)
 	if cat.jumps < stats.jumps:
 		cat.slam = false
@@ -337,7 +362,13 @@ func jump() -> bool:
 	return false
 
 ## Drops the cat like a stone, for landing on something. Only on purpose.
+## On a shelf it means: down from there.
 func slam() -> bool:
+	if cat.ground and cat.on != null and (phase == "run" or phase == "won"):
+		cat.on = null
+		cat.ground = false
+		cat.jumps = 1
+		cat.h -= 8.0
 	if cat.ground or cat.slam or (phase != "run" and phase != "won"):
 		return false
 	cat.slam = true
@@ -357,12 +388,31 @@ func _pull() -> float:
 
 func _take_off(power: float) -> bool:
 	cat.vh = stats.jump * 1.055 * pow(gravity() / GRAVITY, 0.35) * (1.0 - 0.07 * minf(1.0, cat.fat)) * power
+	if cat.ground or cat.late > 0.0:
+		# at the very last moment?
+		for p in props:
+			var d := p.x - p.w * 0.36 - (cat.x + 30.0)
+			if p.state == "ok" and p.type in ["solid", "slip", "gap"] and p.h < cat.h + 20.0 and p.h > cat.h - 20.0 and d > -12.0 and d < LATE:
+				p.near = true
 	cat.ground = false
+	cat.on = null
+	cat.late = 0.0
 	cat.jumps += 1
 	cat.buffer = 0.0
 	cat.slam = false
 	say("jump", {"second": cat.jumps > 1})
 	return true
+
+## Thrown up by a toaster, a mushroom or the like.
+func _bounce(p: Thing) -> void:
+	cat.vh = 1010.0 * pow(gravity() / GRAVITY, 0.4) * (1.0 - 0.05 * minf(1.0, cat.fat))
+	cat.ground = false
+	cat.on = null
+	cat.jumps = 1
+	cat.slam = false
+	cat.buffer = 0.0
+	p.t = 0.0
+	say("bounce", {"p": p})
 
 ## Returns true if the toy went off.
 func use_toy() -> bool:
@@ -498,7 +548,7 @@ func _spawn(code: String, order: int, entry: Dictionary) -> Mouse:
 	var parts := code.split("+")
 	var def: Dictionary = D.MICE[parts[0]]
 	var tr: Dictionary = D.TRAITS[parts[1]] if parts.size() > 1 else {}
-	var depth: int = mini(24, wave_no) if endless else int(level.i)
+	var depth: float = mini(24, wave_no) if endless else 24.0 * float(level.i) / (D.LEVEL_COUNT - 1)
 	var m := Mouse.new()
 	m.id = next_id
 	next_id += 1
@@ -507,7 +557,7 @@ func _spawn(code: String, order: int, entry: Dictionary) -> Mouse:
 	m.boss = def.get("boss", false)
 	m.decoy = m.type == "decoy"
 	m.scale = float(def.get("scale", 1.0)) * float(tr.get("scale", 1.0))
-	m.hp = int(def.hp) + int(tr.get("hp", 0)) + (0 if m.type == "gold" else stats.extra_hp)
+	m.hp = int(def.hp) + int(tr.get("hp", 0)) + (0 if m.type == "gold" else stats.extra_hp) + (1 if stats.giant and not m.boss and m.type != "decoy" else 0)
 	if endless and m.boss:
 		m.hp = roundi(m.hp * (0.8 + wave_no / 60.0))
 	m.hp0 = m.hp
@@ -519,6 +569,10 @@ func _spawn(code: String, order: int, entry: Dictionary) -> Mouse:
 	m.v = cat.ve * 0.6
 	m.val = float(def.val) * float(tr.get("val", 1.0))
 	m.fat = float(def.fat) * (0.6 if tr.has("scale") else 1.0)
+	if stats.giant and not m.boss and not m.decoy:
+		m.scale *= 1.42
+		m.val *= 1.5
+		m.fat *= 1.5
 	m.entry = entry
 	m.t = rng.randf_range(0.0, 6.0)
 	m.at = rng.randf_range(0.7, 1.3)
@@ -600,6 +654,7 @@ func step(delta: float) -> void:
 		return
 	_step_cat()
 	_lay_track()
+	_step_rocks()
 	_step_mice()
 	_step_props()
 	_step_shots()
@@ -618,6 +673,7 @@ func _step_cat() -> void:
 	c.chomp = maxf(0.0, c.chomp - dt)
 	c.buffer = maxf(0.0, c.buffer - dt)
 	c.stun = maxf(0.0, c.stun - dt)
+	c.late = maxf(0.0, c.late - dt)
 	double_t = maxf(0.0, double_t - dt)
 	if phase == "run":
 		if stats.auto > 0.0:
@@ -647,11 +703,21 @@ func _step_cat() -> void:
 		ve = maxf(ve, 215.0)
 	c.ve = _damp(c.ve, ve, 14.0)
 	c.x += c.ve * dt
+	if c.ground and c.on != null and c.x - 6.0 > c.on.x + c.on.w:
+		# ran out of shelf
+		c.on = null
+		c.ground = false
+		c.jumps = 1
+		c.vh = 0.0
+		c.late = 0.11
 	if not c.ground:
+		var was := c.h
 		c.vh -= _pull() * dt
 		c.h += c.vh * dt
-		if c.h <= 0.0:
-			c.h = 0.0
+		var floor_ := floor_under(c.x - 8.0, c.x + 26.0, was, c.h) if c.vh <= 0.0 else null
+		if c.h <= 0.0 or floor_ != null:
+			c.h = floor_.h if floor_ != null else 0.0
+			c.on = floor_
 			c.vh = 0.0
 			c.ground = true
 			c.jumps = 0
@@ -663,6 +729,14 @@ func _step_cat() -> void:
 		_take_off(1.0)
 	fat_max = maxf(fat_max, c.fat)
 
+## The shelf that something falling from `was` to `now` lands on.
+func floor_under(x0: float, x1: float, was: float, now: float) -> Thing:
+	var best: Thing = null
+	for l in ledges:
+		if x1 > l.x and x0 < l.x + l.w and was >= l.h - 1.0 and now <= l.h and (best == null or l.h > best.h):
+			best = l
+	return best
+
 func _damp(from: float, to: float, rate: float) -> float:
 	return to + (from - to) * exp(-rate * dt)
 
@@ -672,6 +746,12 @@ func _thud(slam: bool) -> void:
 	var strong := f >= 0.55 or (slam and f >= 0.2)
 	say("land", {"strong": strong})
 	if not strong:
+		return
+	if cat.on != null:
+		# everything on the shelf hops off
+		for p in props:
+			if p.shelf == cat.on and p.state == "ok" and slam:
+				_knock(p)
 		return
 	var reach := 70.0 + 130.0 * f
 	for m in mice:
@@ -692,16 +772,25 @@ func _lay_track() -> void:
 	while gen_x < cat.x + 1300.0:
 		var x := gen_x
 		var boss := false
-		var near_hole := false
+		var hole := INF                      # the nearest way out
 		for m in mice:
 			if not m.dead:
 				boss = boss or m.boss
-				near_hole = near_hole or absf(m.hole - x) < 170.0
+				if absf(m.hole - x) < absf(hole - x):
+					hole = m.hole
 		var dens: float = (minf(1.0, 0.45 + wave_no * 0.03) if endless else float(level.obs)) * stats.obst * (0.55 if boss else 1.0)
 		var tricks: float = minf(1.0, 0.25 + wave_no / 22.0) if endless else float(level.tricks)
 		var pace := maxf(cat.ve, 240.0)
 		var last := x                        # where the last thing of this group stands
-		if not near_hole and rng.randf() < minf(0.95, dens * 1.15):
+		var special := "" if boss or absf(hole - x) < 1000.0 else _special()
+		var clear := absf(hole - x) >= 170.0
+		if special == "shelf":
+			last = _put_ledge(x, pace, tricks, dens)
+		elif special == "bounce":
+			last = _put_bounce(x, pace)
+		elif special == "gap":
+			last = _put_gap(x, pace, tricks)
+		elif clear and rng.randf() < minf(0.95, dens * 1.15):
 			var roll_ := rng.randf()
 			var hang := 0.5 if stats.hang else tricks * 0.34
 			if roll_ < hang:
@@ -740,8 +829,136 @@ func _lay_track() -> void:
 			_pickup("milk", last + 190.0, 60.0)
 		elif roll > 0.955 and (endless or level.i >= 2):
 			_pickup("double", last + 190.0, 96.0)
+		elif roll > 0.925 and not shield and (endless or level.i >= 4):
+			_pickup("bubble", last + 190.0, 78.0)
 		var calm := 720.0 - 300.0 * minf(1.0, dens * 0.8)
 		gen_x = last + maxf(calm * rng.randf_range(0.85, 1.25), pace * lerpf(1.2, 0.9, tricks))
+
+## Now and then something bigger than an obstacle.
+func _special() -> String:
+	var shelf := stats.shelf
+	var bounce := stats.bounce
+	var gap := stats.gap
+	if endless:
+		shelf = clampf((wave_no - 1) * 0.03, 0.0, 0.17)
+		bounce = clampf((wave_no - 3) * 0.02, 0.0, 0.1)
+		gap = clampf((wave_no - 9) * 0.02, 0.0, 0.13)
+	if String(D.WORLDS[world].gap) == "":
+		gap = 0.0
+	var roll := rng.randf()
+	if roll < shelf:
+		return "shelf"
+	if roll < shelf + bounce:
+		return "bounce"
+	return "gap" if roll < shelf + bounce + gap else ""
+
+## A shelf to jump on, with treats and with things that ask to be pushed off.
+func _put_ledge(x: float, pace: float, tricks: float, dens: float) -> float:
+	var l := _ledge(x + 40.0, SHELF, clampf(pace * rng.randf_range(1.2, 1.75), 360.0, 680.0))
+	var upstairs := rng.randf() < 0.45
+	_fill(l, 110.0, l.w * (0.4 if upstairs else 1.0) - 40.0, 0.8)
+	for i in int((l.w - 40.0) / 42.0):
+		_pickup("treat", l.x + 26.0 + i * 42.0, l.h + 30.0)
+	if upstairs:
+		var u := _ledge(l.x + l.w * 0.42, SHELF_2, l.w * rng.randf_range(0.6, 0.85))
+		_fill(u, 100.0, u.w - 40.0, 0.7)
+		for i in int((u.w - 30.0) / 40.0):
+			_pickup("treat", u.x + 22.0 + i * 40.0, u.h + 28.0)
+			_pickup("treat", u.x + 22.0 + i * 40.0 + 20.0, u.h + 58.0)
+		var roll := rng.randf()
+		if roll < 0.55:
+			_pickup("double" if roll < 0.2 else ("bubble" if roll < 0.35 else ("catnip" if roll < 0.45 else "milk")), u.x + u.w - 30.0, u.h + 48.0)
+	if rng.randf() < dens * (0.45 + 0.4 * tricks):
+		_put_prop(l.x + l.w * rng.randf_range(0.35, 0.6), true)
+	return l.x + l.w
+
+func _ledge(x: float, h: float, w: float) -> Thing:
+	var l := _thing("ledge", x, h, 0.0)
+	l.w = w
+	l.skin = D.WORLDS[world].id
+	l.type = "ledge"
+	ledges.append(l)
+	return l
+
+## Puts things on a shelf, from here to there.
+func _fill(l: Thing, from: float, to: float, share: float) -> void:
+	var at := from
+	while at < to:
+		if rng.randf() < share:
+			var list: Array = D.WORLDS[world].knocks
+			var p := _thing(list[rng.randi() % list.size()], l.x + at, l.h, 0.0)
+			p.w = 30.0
+			p.tall = 30.0
+			p.type = "shelf"
+			p.shelf = l
+			l.items += 1
+			props.append(p)
+		at += rng.randf_range(62.0, 104.0)
+
+## Something springy on the floor, and a trail of treats to show the way up.
+func _put_bounce(x: float, pace: float) -> float:
+	var p := _thing("bounce", x, 0.0, 0.0)
+	p.w = 58.0
+	p.tall = 26.0
+	p.type = "bounce"
+	p.skin = D.WORLDS[world].id
+	p.t = 9.0
+	props.append(p)
+	var v := 1010.0 * pow(gravity() / GRAVITY, 0.4)
+	var h := 0.0
+	var time := 0.0
+	var next := 0.12
+	var top := false
+	while h >= 0.0 and time < 3.0:
+		time += 0.02
+		var soft := smoothstep(0.34, 1.0, gravity() / GRAVITY)
+		v -= gravity() * (1.0 if v > HANG else lerpf(1.0, 0.5 if v > -HANG else 0.66, soft)) * 0.02
+		h += v * 0.02
+		if v < 0.0 and not top:
+			top = true
+			var roll := rng.randf()
+			if roll < 0.4:
+				_pickup("double" if roll < 0.15 else ("bubble" if roll < 0.28 else "catnip"), x + pace * time, h + 74.0)
+		if time > next and h > 40.0:
+			next += 0.095
+			_pickup("treat", x + pace * time, h + 36.0)
+	return x + pace * time
+
+## No floor here.
+func _put_gap(x: float, pace: float, tricks: float) -> float:
+	var p := _thing("gap", x, 0.0, 0.0)
+	p.w = minf(lerpf(96.0, 150.0, tricks) * rng.randf_range(0.9, 1.15), pace * 0.42 + 20.0)
+	p.x += p.w * 0.5
+	p.tall = 1.0
+	p.type = "gap"
+	p.skin = D.WORLDS[world].id
+	props.append(p)
+	for i in range(-2, 3):
+		_pickup("treat", p.x + i * 46.0, 78.0 + 46.0 * cos(i * 0.62))
+	return p.x + p.w * 0.5
+
+## Rocks from the sky: a shadow first, then the bang, then something to jump.
+func _step_rocks() -> void:
+	if phase != "run" or not (stats.rocks or (endless and world == 4)):
+		return
+	rock_t -= dt
+	if rock_t > 0.0:
+		return
+	rock_t = rng.randf_range(1.7, 2.8) * (1.0 if stats.rocks else 1.8)
+	for m in mice:
+		if m.boss and not m.dead:
+			return
+	var x := cat.x + maxf(cat.ve, 240.0) * rng.randf_range(1.3, 1.6) + 50.0
+	for p in props:
+		if absf(p.x - x) < 130.0 + p.w * 0.5 and p.h < 20.0:
+			return
+	for l in ledges:
+		if x > l.x - 60.0 and x < l.x + l.w + 60.0:
+			return
+	var z := _hazard("rock", x, 640.0, 24.0)
+	z.vh = -640.0
+	z.life = 3.0
+	say("rockfall", {"z": z})
 
 func _molehill(x: float) -> void:
 	var p := _thing("mound", x, 0.0, 0.0)
@@ -825,9 +1042,14 @@ func _step_mice() -> void:
 		var flying := (m.type == "float" and not m.popped) or m.act == "hover"
 		if not flying or m.freeze > 0.0 or m.stun > 0.0:
 			if m.h > 0.0 or m.vh > 0.0:
+				var was := m.h
 				m.vh -= gravity() * (0.92 if m.act == "hop" else 1.0) * dt
 				m.h += m.vh * dt
-				if m.h <= 0.0:
+				var on := floor_under(m.x - 6.0, m.x + 6.0, was, m.h) if m.vh <= 0.0 and not m.boss else null
+				if on != null:
+					m.h = on.h
+					m.vh = 0.0
+				elif m.h <= 0.0:
 					m.h = 0.0
 					m.vh = 0.0
 					if m.act == "fallen":
@@ -844,12 +1066,31 @@ func _step_mice() -> void:
 			_escape(m)
 
 func _hop_props(m: Mouse) -> void:
-	if m.h > 0.0 or m.dug or m.phased or m.v < 60.0:
+	if m.vh != 0.0 or m.dug or m.phased or m.v < 60.0:
 		return
+	if m.h <= 0.0 and CLIMBERS.has(m.type) and m.act != "hop":
+		for l in ledges:
+			var d := l.x - m.x
+			if l != m.asked and d > -20.0 and d < 26.0 + m.v * 0.12 and l.h < SHELF + 20.0:
+				m.asked = l
+				if rng.randf() < 0.6 and absf(m.hole - l.x - l.w) > 300.0:
+					m.vh = sqrt(2.0 * gravity() * (l.h + 34.0))
+					m.h = 0.1
+					say("hop", {"m": m})
+					return
 	for p in props:
-		if p.state != "ok" or p.type == "high":
+		if p.state != "ok" or p.type == "high" or p.type == "bounce" or absf(p.h - m.h) > 12.0:
 			continue
 		var d := p.x - m.x
+		if p.type == "gap":
+			# a good run-up and over it
+			d -= p.w * 0.5
+			if d > -30.0 and d < 24.0:
+				var time := (p.w + 46.0) / maxf(120.0, m.v)
+				m.vh = maxf(250.0, 0.5 * gravity() * time)
+				m.h = 0.1
+				return
+			continue
 		if d > -10.0 and d < 40.0:
 			if m.type == "tin":
 				p.state = "broken"
@@ -863,7 +1104,7 @@ func _smash_props(m: Mouse) -> void:
 	if m.dug or m.h > 60.0:
 		return
 	for p in props:
-		if p.state == "ok" and p.type != "high" and absf(p.x - m.x) < 46.0:
+		if p.state == "ok" and p.type in ["solid", "slip", "goo"] and absf(p.x - m.x) < 46.0:
 			p.state = "broken"
 			say("smash", {"p": p, "by": m})
 
@@ -884,8 +1125,8 @@ func _escape(m: Mouse) -> void:
 func _can_bite(m: Mouse) -> bool:
 	if m.dead or m.phased or m.dug or m.inv > 0.0:
 		return false
-	if cat.h < 14.0:
-		return m.h <= 50.0
+	if cat.ground:
+		return m.h > cat.h - 40.0 and m.h <= cat.h + 50.0
 	return absf((m.h + 16.0 * m.scale) - (cat.h + 40.0)) < 84.0 + 14.0 * (m.scale - 1.0)
 
 func _bite() -> void:
@@ -979,7 +1220,7 @@ func _hide_among_copies(m: Mouse) -> void:
 	say("vanish", {"m": m, "from": from})
 
 func _catch(m: Mouse) -> void:
-	var air := cat.h > 24.0
+	var air := not cat.ground and cat.h > 24.0
 	m.dead = true
 	if not m.entry.is_empty():
 		m.entry.status = "caught"
@@ -1022,9 +1263,24 @@ func _pop(m: Mouse) -> void:
 func _step_props() -> void:
 	for p in props:
 		p.t += dt
+		if p.type == "gap":
+			_step_gap(p)
+			continue
+		if p.type == "bounce":
+			if p.t > 0.3 and cat.h <= p.tall and cat.vh <= 0.0 and cat.on == null and absf(cat.x + 6.0 - p.x) < p.w * 0.5 + 6.0 and cat.stun <= 0.1:
+				_bounce(p)
+			continue
 		if p.state != "ok":
 			continue
 		var half := p.w * 0.36
+		if p.type == "shelf":
+			if cat.h > p.h - 34.0 and cat.h < p.h + p.tall and cat.x + 40.0 > p.x - half and cat.x - 24.0 < p.x + half:
+				_knock(p)
+			continue
+		if not p.passed and cat.x - 12.0 > p.x + half:
+			p.passed = true
+			if not cat.ground and p.type != "high":
+				_cleared(p)
 		if p.type == "high":
 			# its underside is above a cat on the floor, however fat
 			if cat.x + 34.0 < p.x - half or cat.x - 20.0 > p.x + half or cat.h < D.HIGH_FREE:
@@ -1045,17 +1301,66 @@ func _step_props() -> void:
 			cat.vh = minf(cat.vh, -120.0)
 		if p.type == "goo":
 			cat.slow = 1.1
+			smooth = 0
 			say("goo", {"p": p})
 		else:
 			_bonk("slip" if p.type == "slip" else "prop", p)
 
+func _step_gap(p: Thing) -> void:
+	if p.passed:
+		return
+	if cat.x - 14.0 > p.x + p.w * 0.5:
+		p.passed = true
+		if p.state == "ok" and not cat.ground:
+			_cleared(p)
+		return
+	if p.state != "ok" or not cat.ground or cat.on != null or absf(cat.x + 6.0 - p.x) > p.w * 0.5 - 14.0 or unstoppable():
+		return
+	# in it goes, and out again like a cat out of a bath
+	p.state = "used"
+	_bonk("gap", p)
+	if phase == "run":
+		cat.vh = 640.0 * pow(gravity() / GRAVITY, 0.35)
+		cat.ground = false
+		cat.jumps = stats.jumps
+		cat.slam = false
+	say("fall", {"p": p})
+
+## Over it without a scratch.
+func _cleared(p: Thing) -> void:
+	smooth += 1
+	gain(8.0)
+	if p.near:
+		if cat.zoom_t <= 0.0:
+			cat.zoom = minf(100.0, cat.zoom + 4.0)
+		say("close", {"p": p, "got": gain(25.0)})
+	if smooth % 5 == 0:
+		if cat.zoom_t <= 0.0:
+			cat.zoom = minf(100.0, cat.zoom + 8.0)
+		say("smooth", {"n": smooth, "got": gain(12.0 * minf(25.0, smooth))})
+
+## Things on shelves have one purpose in life.
+func _knock(p: Thing) -> void:
+	p.state = "knocked"
+	p.shelf.gone += 1
+	knocked += 1
+	say("knock", {"p": p, "got": gain(12.0)})
+	if p.shelf.gone == p.shelf.items and p.shelf.items >= 3:
+		say("sweep", {"p": p, "got": gain(70.0)})
+
 func _bonk(kind: String, what: Thing) -> bool:
 	if unstoppable() or cat.inv > 0.0:
+		return false
+	if shield:
+		shield = false
+		cat.inv = 1.3
+		say("shieldpop", {"what": what})
 		return false
 	cat.stun = 0.4 if kind == "slip" else 0.5
 	cat.v *= 0.55 if kind == "slip" else 0.4
 	cat.inv = 1.5
 	bonks += 1
+	smooth = 0
 	say("bonk", {"kind": kind, "what": what})
 	_set_combo(ceili(combo * 0.5))
 	hurry = maxf(-0.06, hurry - 0.04)
@@ -1179,6 +1484,16 @@ func _step_hazards() -> void:
 				z.hit = true
 				_bonk("laser", z)
 			continue
+		if z.kind == "rock":
+			z.h += z.vh * dt
+			if z.h <= 0.0:
+				z.dead = true
+				say("groundhit", {"z": z})
+				var p := _thing("rock", z.x, 0.0, 0.0)
+				p.w = D.PROPS.rock.w
+				p.tall = D.PROPS.rock.h
+				props.append(p)
+				continue
 		z.x += z.vx * dt
 		if z.g > 0.0:
 			z.vh -= z.g * dt
@@ -1265,6 +1580,9 @@ func _step_pickups() -> void:
 				"milk":
 					health = mini(health + 2, health_max)
 					say("milk", {"p": p})
+				"bubble":
+					shield = true
+					say("shield", {"p": p})
 		elif p.x < cat.x - 260.0:
 			p.dead = true
 
@@ -1286,6 +1604,12 @@ func _flow() -> void:
 			@warning_ignore("integer_division")
 			world = (wave_no / 10) % D.WORLDS.size()
 			say("world", {"w": world})
+			# nothing of the old world may hang on in the new one
+			for list: Array[Thing] in [props, ledges]:
+				for i in range(list.size() - 1, -1, -1):
+					if list[i].x > cat.x + 500.0:
+						list.remove_at(i)
+			gen_x = cat.x + 520.0
 		if not endless and wave_no >= waves.size():
 			phase = "won"
 			cleared = true
@@ -1340,8 +1664,11 @@ func _tidy() -> void:
 		for i in range(list.size() - 1, -1, -1):
 			if list[i].dead:
 				list.remove_at(i)
-	while not props.is_empty() and props[0].x < cat.x - 420.0:
-		props.remove_at(0)
+	for i in range(props.size() - 1, -1, -1):
+		if props[i].x + props[i].w < cat.x - 420.0:
+			props.remove_at(i)
+	while not ledges.is_empty() and ledges[0].x + ledges[0].w < cat.x - 420.0:
+		ledges.remove_at(0)
 
 ## One star for getting through, the others for points.
 func stars() -> int:

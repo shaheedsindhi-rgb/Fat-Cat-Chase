@@ -156,7 +156,7 @@ func _draw() -> void:
 	draw_rect(Rect2(-w, -1500.0, w * 2.0, 801.0), Color("114b5a"))
 	draw_texture_rect(_sky(), Rect2(53.0 - 40.0, -404.0 - 40.0, 200.0, 270.0), false)
 	for i in 5:
-		p.img_at(_bits, "frame_%d_%d" % [i, 1 if Save.stars_of(i * 5 + 4) > 0 else 0], -177.0 + (i % 3) * 66.0 + (33.0 if i > 2 else 0.0), -386.0 + (78.0 if i > 2 else 0.0))
+		p.img_at(_bits, "frame_%d_%d" % [i, 1 if Save.beaten(i) else 0], -177.0 + (i % 3) * 66.0 + (33.0 if i > 2 else 0.0), -386.0 + (78.0 if i > 2 else 0.0))
 	if mode != "result":
 		_cheese(p)
 	if mode == "home":
@@ -183,7 +183,7 @@ func _draw() -> void:
 func _cheese(p: Pen) -> void:
 	var n := 0
 	for i in 5:
-		if Save.stars_of(i * 5 + 4) > 0:
+		if Save.beaten(i):
 			n += 1
 	if not Story.seen("start"):
 		n = 5
