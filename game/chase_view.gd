@@ -64,6 +64,17 @@ class Word:
 	var size := 20.0
 	var color := Color.WHITE
 	var fixed := false
+	var vx := 0.0
+	var up := 0.0         ## pushed up by a newer word,
+	var lift := 0.0       ## this far in the end
+
+## A treat on its way to the purse at the top of the screen.
+class Coin:
+	var at := Vector2.ZERO
+	var v := Vector2.ZERO
+	var from := Vector2.ZERO
+	var t := 0.0
+	var turn := 0.0
 
 
 var g: Chase
@@ -125,6 +136,13 @@ var flip := 0.0                    ## a somersault: 1 at the start, 0 when round
 var bump_t := 9.0                  ## seconds since the cat ran into something
 var bump_slip := false
 var punch := 0.0                   ## the camera leans in for a moment
+var finale := 0.0                  ## and longer when a boss goes down
+var rise := 0.0                    ## the camera looks up after a high jump
+var gy := 590.0                    ## where that puts the floor on the screen
+var coins: Array[Coin] = []
+var purse := Vector2(380.0, 70.0)  ## where the treats are counted
+var purse_bump := 0.0
+var _zoom := 1.0
 
 var _stage: Node2D
 var _back: Node2D
@@ -200,6 +218,12 @@ func start(game: Chase, p_look: Dictionary, helpers: Dictionary) -> void:
 	flip = 0.0
 	bump_t = 9.0
 	punch = 0.0
+	finale = 0.0
+	rise = 0.0
+	gy = ground
+	_zoom = 1.0
+	coins.clear()
+	purse_bump = 0.0
 	var keep: Array = ["cat/" + String(look.fur)]
 	for e in g.roster:
 		if not keep.has("mice/" + String(e.type)):
@@ -230,6 +254,7 @@ func fit(size: Vector2) -> void:
 	w = size.x
 	vh = size.y
 	ground = vh * 0.655
+	gy = ground + rise * zoom
 	_night.size = size
 	if g != null:
 		g.view = clampf((w - _focus()) / 0.84 - 60.0, 300.0, 420.0)
@@ -271,6 +296,10 @@ func burst(kind: String, x: float, h: float, n: int, speed: float, size: float, 
 func say(text: String, x: float, h: float, size: float, color := Color.WHITE, ttl := 0.95) -> void:
 	if words.size() > 6:
 		words.pop_front()
+	# whoever is in the way moves up
+	for w_ in words:
+		if not w_.fixed and w_.t < w_.ttl - 0.12 and absf(w_.x - x) < 140.0 and absf(w_.h + w_.lift - h) < 34.0:
+			w_.lift += size * 0.5 + w_.size * 0.5 + 12.0
 	var o := Word.new()
 	o.text = text
 	o.x = x
@@ -282,6 +311,13 @@ func say(text: String, x: float, h: float, size: float, color := Color.WHITE, tt
 
 ## A big word in the middle of the screen.
 func shout(text: String, size: float, color := Color.WHITE, ttl := 0.95) -> void:
+	# two at a time is plenty
+	var on := 0
+	for i in range(words.size() - 1, -1, -1):
+		if words[i].fixed and words[i].t < words[i].ttl - 0.12:
+			on += 1
+			if on > 1:
+				words[i].ttl = words[i].t + 0.12
 	say(text, 0.0, 0.0, size, color, ttl)
 	words[words.size() - 1].fixed = true
 
@@ -643,11 +679,21 @@ func _on_catch(e: Dictionary, c: Chase.Cat, gold: Color) -> void:
 	punch = 1.0
 	_swallow(m)
 	burst("spark" if m.type == "gold" else "star", m.x, m.h + 24.0, 22 if m.boss else 7, 360.0 if m.boss else 210.0, 7.0, [gold, Color.WHITE, Color("ff9db0")])
-	for i in (14 if m.boss else (12 if m.type == "gold" else 4)):
-		bit("treat", m.x, m.h + 24.0, 0.9, 8.0, Color.WHITE, randf_range(-66.0, 154.0), randf_range(190.0, 390.0), 700.0, 8.0)
+	for i in (16 if m.boss else (12 if m.type == "gold" else 5)):
+		var o := Coin.new()
+		o.at = Vector2(_sx(m.x), gy - (m.h + 24.0) * zoom)
+		o.v = Vector2(randf_range(-40.0, 190.0), randf_range(-430.0, -190.0))
+		o.t = -0.02 * i
+		coins.append(o)
 	dust(m.x, 4.0, 8)
-	say("+" + D.comma(e.points), m.x - 10.0, m.h + 70.0, 36.0 if m.boss else 25.0, gold, 1.1)
+	# what happened to it before doesn't matter any more
+	for w_ in words:
+		if not w_.fixed and absf(w_.x - m.x) < 130.0:
+			w_.ttl = minf(w_.ttl, w_.t + 0.1)
+	say("+" + D.comma(e.points), m.x - 10.0, m.h + 78.0, 36.0 if m.boss else 25.0, gold, 0.95)
+	words[words.size() - 1].vx = c.ve * 0.72
 	if m.boss:
+		finale = 1.0
 		shout("BOSS DOWN!", 40.0, Color("ff9db0"), 1.5)
 		flash = 0.22
 	elif e.air:
@@ -778,7 +824,11 @@ func update(dt: float, moving: bool) -> void:
 	want = minf(want, lerpf(1.1, 0.8, clampf((c.ve - 190.0) / 260.0, 0.0, 1.0)))
 	if g.phase == "ready":
 		want = 1.12
-	zoom = _to(zoom, want, 2.6, dt)
+	_zoom = _to(_zoom, want, 2.6, dt)
+	finale = maxf(0.0, finale - dt / 1.5)
+	zoom = _zoom * (1.0 + 0.045 * punch * punch + 0.14 * smoothstep(0.0, 0.5, finale))
+	rise = _to(rise, clampf((c.h - 92.0) * 0.62, 0.0, 210.0), 6.0, dt)
+	gy = ground + rise * zoom
 	_make_face(m, gap, dt)
 	focus = _to(focus, _focus() * (1.0 - 0.16 * run), 2.0, dt)
 	cam = c.x
@@ -833,8 +883,27 @@ func update(dt: float, moving: bool) -> void:
 			b.h = 0.0
 			b.vh *= -0.35
 			b.vx *= 0.6
+	purse_bump = maxf(0.0, purse_bump - dt * 5.0)
+	for i in range(coins.size() - 1, -1, -1):
+		var o := coins[i]
+		o.t += dt
+		if o.t < 0.0:
+			continue
+		o.turn += dt * 7.0
+		if o.t < 0.3:
+			o.v.y += 1100.0 * dt
+			o.at += o.v * dt
+			o.from = o.at
+		else:
+			var q := (o.t - 0.3) / 0.36
+			o.at = o.from.lerp(purse, q * q)
+			if q >= 1.0:
+				purse_bump = 1.0
+				coins.remove_at(i)
 	for i in range(words.size() - 1, -1, -1):
 		words[i].t += dt
+		words[i].x += words[i].vx * dt
+		words[i].up = _to(words[i].up, words[i].lift, 20.0, dt)
 		if words[i].t >= words[i].ttl:
 			words.remove_at(i)
 	for i in range(splats.size() - 1, -1, -1):
@@ -930,12 +999,12 @@ func _place() -> void:
 	if _night.visible:
 		var mat: ShaderMaterial = _night.material
 		mat.set_shader_parameter("size", Vector2(w, vh))
-		mat.set_shader_parameter("cat", Vector2(_sx(g.cat.x), ground - g.cat.h * zoom - 40.0))
+		mat.set_shader_parameter("cat", Vector2(_sx(g.cat.x), gy - g.cat.h * zoom - 40.0))
 		mat.set_shader_parameter("dir", -1.0 if g.stats.mirror else 1.0)
 		var spots := PackedVector3Array()
 		for m in g.mice:
 			if spots.size() < 6:
-				spots.append(Vector3(_sx(m.x), ground - m.h * zoom - 20.0, 100.0 if m.boss else 46.0))
+				spots.append(Vector3(_sx(m.x), gy - m.h * zoom - 20.0, 100.0 if m.boss else 46.0))
 		while spots.size() < 6:
 			spots.append(Vector3(-999.0, 0.0, 1.0))
 		mat.set_shader_parameter("spots", spots)
@@ -959,13 +1028,13 @@ func _seen(x: float, margin := 90.0) -> bool:
 	return s > -margin and s < w / zoom + margin
 
 func _base() -> Transform2D:
-	return Transform2D(0.0, Vector2(zoom, zoom), 0.0, Vector2(0.0, ground))
+	return Transform2D(0.0, Vector2(zoom, zoom), 0.0, Vector2(0.0, gy))
 
 func _paint_back(ci: CanvasItem) -> void:
 	if g == null:
 		return
 	_pen.begin(ci, _base())
-	_drop.draw(_pen, w / zoom + 1.0, ground / zoom + 6.0, (vh - ground) / zoom + 8.0, zoom, focus / zoom, cam, t)
+	_drop.draw(_pen, w / zoom + 1.0, gy / zoom + 6.0, maxf(0.0, vh - gy) / zoom + 8.0, zoom, focus / zoom, cam, t)
 
 func _paint_world(ci: CanvasItem) -> void:
 	if g == null:
@@ -1094,7 +1163,7 @@ func _paint_bounce(p: Pen, o: Chase.Thing, x: float) -> void:
 func _paint_gap(p: Pen, o: Chase.Thing) -> void:
 	var x0 := _x(o.x - o.w * 0.5)
 	var x1 := _x(o.x + o.w * 0.5)
-	var deep := (vh - ground) / zoom + 20.0
+	var deep := (vh - gy) / zoom + 20.0
 	match o.skin:
 		"garden":
 			# a pond across the path
@@ -1546,7 +1615,7 @@ func _paint_front(ci: CanvasItem) -> void:
 		for i in (12 if fast else 6):
 			var long := 70.0 + (i * 37) % 90
 			var x := w + 120.0 - fposmod(t * 620.0 * (1.6 + (i % 4) * 0.5) + i * 173.0, w + 320.0)
-			var y := ground - 14.0 - ((i * 61) % 100) / 100.0 * minf(ground - 60.0, 330.0) * zoom
+			var y := gy - g.cat.h * 0.8 * zoom - 14.0 - ((i * 61) % 100) / 100.0 * minf(ground - 60.0, 330.0) * zoom
 			if g.stats.mirror:
 				x = w - x - long
 			var thick := 1.6 + (i % 3) * 0.7
@@ -1555,6 +1624,9 @@ func _paint_front(ci: CanvasItem) -> void:
 	if g.level.get("twist", "") == "deep":
 		_paint_water(p)
 	_paint_arrow(p)
+	for o in coins:
+		if o.t >= 0.0:
+			p.img_at(Art.things, "treat", o.at.x, o.at.y, 0.95 - 0.25 * clampf((o.t - 0.3) / 0.36, 0.0, 1.0), sin(o.turn) * 0.5)
 	_paint_words(p)
 	for s in splats:
 		var a := clampf((1.7 - s.w) / 0.5, 0.0, 1.0)
@@ -1604,7 +1676,7 @@ func _paint_arrow(p: Pen) -> void:
 		return
 	var left: bool = g.stats.mirror
 	var x := 50.0 if left else w - 50.0
-	var y := ground - 96.0
+	var y := gy - 96.0
 	var k := 1.0 + 0.07 * sin(t * 9.0)
 	p.push()
 	p.move(x, y)
@@ -1630,13 +1702,13 @@ func _paint_words(p: Pen) -> void:
 		var x := w * 0.5
 		var y := 0.0
 		if o.fixed:
-			y = ground * 0.45 + line - 8.0 * o.t
-			line += o.size + 18.0
+			y = ground * 0.42 + line + o.size * 0.5 - 8.0 * o.t
+			line += o.size + 17.0
 			pop *= minf(1.0, (w - 24.0) / wide)
 		else:
 			x = clampf(_sx(o.x), wide * 0.5 + 6.0, maxf(wide * 0.5 + 6.0, w - wide * 0.5 - 6.0))
 			var q := clampf(o.t / o.ttl, 0.0, 1.0)
-			y = ground - (o.h + 62.0 * (1.0 - pow(1.0 - q, 3.0))) * zoom
+			y = gy - (o.h + o.up + 56.0 * (1.0 - pow(1.0 - q, 3.0))) * zoom
 		p.push()
 		p.move(x, y)
 		p.size(pop, pop)

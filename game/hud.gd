@@ -38,6 +38,8 @@ var _dark := StyleBoxFlat.new()
 var _ahead: Array = []         ## everybody on the board, the lowest first
 var _next := 0                 ## the one to beat now
 var _next_t := 0.0
+var purse := Vector2(380.0, 70.0)  ## where the treats are counted
+var purse_bump := 0.0
 
 
 func _ready() -> void:
@@ -231,19 +233,22 @@ func _draw() -> void:
 		near = (m.hole - m.x) < m.base * 3.0 and not m.boss
 	_dark.bg_color = Color("a3241a") if near and fposmod(t, 0.4) < 0.2 else D.INK
 	draw_set_transform_matrix(Transform2D.IDENTITY)
-	draw_style_box(_dark, Rect2(x0, top, x1 - x0, 40.0))
+	draw_style_box(_dark, Rect2(x0, top, x1 - x0, 40.0 if g.endless else 47.0))
 	_dark.bg_color = D.INK
 	var a := x0 + 22.0
 	var b := x1 - 40.0
-	draw_line(Vector2(a, top + 20.0), Vector2(b, top + 20.0), Color("59467a"), 7.0)
-	p.img_at(icons, "den", x1 - 20.0, top + 20.0, 1.15)
+	draw_line(Vector2(a, top + 18.0), Vector2(b, top + 18.0), Color("59467a"), 6.0)
+	p.img_at(icons, "den", x1 - 20.0, top + 21.0, 1.15)
 	if m != null:
 		var from := m.x0 - 420.0
 		for o in g.mice:
 			if not o.decoy and o != m and is_finite(o.hole):
-				p.img_at(icons, "face_" + o.type, _along(o.x, from, m.hole, a, b), top + 20.0, 0.34)
-		p.img_at(icons, "face_" + m.type, _along(m.x, from, m.hole, a, b), top + 20.0, 0.5 if not m.boss else 0.56)
-		p.img_at(Art.sheet("thumbs"), "fur_" + String(Save.wear.fur), minf(_along(g.cat.x + 40.0, from, m.hole, a, b), _along(m.x, from, m.hole, a, b) - 9.0), top + 20.0, 0.5)
+				p.img_at(icons, "face_" + o.type, _along(o.x, from, m.hole, a, b), top + 16.0, 0.32)
+		p.img_at(icons, "face_" + m.type, _along(m.x, from, m.hole, a, b), top + 16.0, 0.46 if not m.boss else 0.54)
+		p.img_at(Art.sheet("thumbs"), "fur_" + String(Save.wear.fur), minf(_along(g.cat.x + 40.0, from, m.hole, a, b), _along(m.x, from, m.hole, a, b) - 9.0), top + 16.0, 0.47)
+
+	if not g.endless:
+		_pips(p, (a + b) * 0.5, b - a + 26.0, top + 38.0)
 
 	# pause
 	var ps := _spot("pause")
@@ -254,8 +259,29 @@ func _draw() -> void:
 
 	_second_row(p, icons, top + 48.0)
 	if m != null and m.boss:
-		_boss_bar(p, m, top + 128.0)
+		_boss_bar(p, m, top + (132.0 if g.endless else 98.0))
 	_pads(p, icons)
+
+## One dot for every mouse: still to come, running, caught or gone.
+func _pips(p: Pen, x: float, wide: float, y: float) -> void:
+	var n := g.roster.size()
+	if n == 0:
+		return
+	var step := minf(13.0, wide / n)
+	for i in n:
+		var e := g.roster[i]
+		var at := x + (i - (n - 1) * 0.5) * step
+		var r := 3.5
+		var color := Color("6d5c92")
+		match String(e.status):
+			"caught": color = Color("7ddc6f")
+			"gone": color = Kit.TOMATO
+			"running":
+				color = Color.WHITE
+				r = 4.2 + 0.9 * sin(t * 8.0)
+		if e.type == "gold" and e.status == "waiting":
+			color = Color("b58a2e")
+		p.oval(at, y, r, r, color)
 
 static func _along(x: float, from: float, to: float, a: float, b: float) -> float:
 	return lerpf(a, b, clampf((x - from) / maxf(1.0, to - from), 0.0, 1.0))
@@ -295,39 +321,26 @@ func _second_row(p: Pen, icons: Art.Sheet, y: float) -> void:
 	var used := 10.0 + pw + 26.0 + stars + 8.0
 	used += _badge(p, used, y)
 
-	var y2 := y + 41.0
+	# treats and weight: on the right, or a row down when the leaderboard is there
 	var money := D.fmt(g.treats)
-	var tw := font.get_string_size(money, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-	_slab(Rect2(10.0, y2, tw + 54.0, 32.0))
-	p.img_at(Art.things, "treat", 32.0, y2 + 16.0, 0.95)
-	_text(money, Vector2(51.0, y2 + 22.5), 18, Kit.BUTTER, font)
 	var kg := "%.1f kg" % D.kg_of(g.cat.fat)
+	var tw := font.get_string_size(money, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 	var kw := font.get_string_size(kg, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-	_slab(Rect2(tw + 70.0, y2, kw + 24.0, 32.0))
-	_text(kg, Vector2(tw + 82.0, y2 + 22.5), 18, Color.WHITE, font)
+	var room := size.x - used - 12.0
+	var full := g.endless or tw + kw + 74.0 < room
+	var wide := tw + 52.0 + (kw + 22.0 if full else 0.0)
+	var x := 10.0 if g.endless else size.x - 10.0 - wide
+	var y2 := y + 41.0 if g.endless else y + 2.0
+	_slab(Rect2(x, y2, wide, 32.0))
+	purse = Vector2(x + 22.0, y2 + 16.0)
+	p.img_at(Art.things, "treat", purse.x, purse.y, 0.95 * (1.0 + 0.45 * purse_bump))
+	_text(money, Vector2(x + 41.0, y2 + 22.5), 18, Kit.BUTTER, font)
+	if full:
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+		draw_line(Vector2(x + tw + 51.0, y2 + 8.0), Vector2(x + tw + 51.0, y2 + 24.0), Color("6d5c92"), 2.0)
+		_text(kg, Vector2(x + tw + 61.0, y2 + 22.5), 18, Color.WHITE, font)
 	if g.endless:
 		_rival(p, y, font)
-		return
-	# who is still to come
-	var per := clampi(int((size.x - maxf(used, tw + kw + 104.0) - 14.0) / 30.0), 3, 8)
-	var n := g.roster.size()
-	for i in n:
-		var e := g.roster[i]
-		@warning_ignore("integer_division")
-		var row := i / per
-		var in_row := mini(per, n - row * per)
-		var at := Vector2(size.x - 26.0 - (in_row - 1 - i % per) * 30.0, y + 17.0 + row * 33.0)
-		var tint := Color.WHITE
-		if e.status == "waiting":
-			tint = Color(0.55, 0.5, 0.66)
-		elif e.status == "gone":
-			tint = Color(0.5, 0.32, 0.34)
-		if e.status == "running":
-			at.y -= absf(sin(t * 6.0)) * 4.0
-		p.img_at(icons, "face_" + String(e.type), at.x, at.y, 0.42, 0.0, tint)
-		if e.status == "caught" or e.status == "gone":
-			p.oval(at.x + 9.0, at.y + 9.0, 7.5, 7.5, D.INK)
-			p.oval(at.x + 9.0, at.y + 9.0, 5.6, 5.6, Color("7ddc6f") if e.status == "caught" else Kit.TOMATO)
 
 ## The next one to beat on the leaderboard.
 func _rival(p: Pen, y: float, font: Font) -> void:

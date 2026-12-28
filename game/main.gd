@@ -418,6 +418,8 @@ func _process(dt: float) -> void:
 		left -= s
 		g.step(s)
 		_feed_events()
+	view.purse = hud.purse
+	hud.purse_bump = view.purse_bump
 	view.update(dt, moving)
 	_lessons()
 	if g.phase == "snack" and stack.is_empty():
@@ -461,13 +463,19 @@ func _feed_events() -> void:
 				if e.second:
 					Save.tips["double"] = 1
 			"catch":
+				if e.m.boss:
+					ramp = 0.12                     # a moment to enjoy it
 				if not Save.tips.has("run"):
 					Save.tips["run"] = 1
 				if g.combo >= 3:
 					_once("combo", "star_on", "Three in a row", "Every catch makes the next one count for more. Don't let one get away!")
+			"bonk" when g.stats.rush: pass
 			"bonk": _once("bonk", "life", "That cost half a heart", "Jump over things in the way. No hearts left means the chase is over.")
 			"double": _once("coin", "trophy", "A x2 coin", "Everything counts double for a while.")
 			"toy": Save.tips["toy"] = 1
+			"shield": _once("bubble", "bubble", "A bubble", "The next bump only pops the bubble.")
+			"knock": _once("knock", "shelf", "Cats and shelves", "Push things off for points. Get them all for a bonus!")
+			"smooth": _once("smooth", "jump", "Five in a row", "Jump over things without a bump and points keep coming.")
 
 ## Explains something the first time it happens.
 func _once(tip: String, icon: String, title: String, text: String) -> void:

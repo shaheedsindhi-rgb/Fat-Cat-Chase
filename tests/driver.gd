@@ -148,6 +148,8 @@ func play(bot: RefCounted, longest: float, stop_when := Callable()) -> void:
 			if do.jump and app.hud.show_jump:
 				touch(app.hud._spot("jump"), true, 1)
 				touch(app.hud._spot("jump"), false, 1)
+			if do.slam and app.hud.active:
+				app.hud.slam_tap.emit()
 			if do.toy and app.hud.show_toy:
 				touch(app.hud._spot("toy"), true, 0)
 				touch(app.hud._spot("toy"), false, 0)

@@ -7,14 +7,14 @@ var frames := 0
 func _ready() -> void:
 	await get_tree().process_frame
 	await boot()
-	rich(24)
+	rich(39)
 	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1})
 	Save.helpers = {"kitten": 9, "vacuum": 3}
 	Save.wear.trail = "stars"
 	Save.wear.neck = "cape"
 	Save.wear.hat = "wizard"
 	for w in 5:
-		await start(w * 5 + 3)
+		await start(w * 8 + 5)
 		var bot: RefCounted = load("res://tests/bot.gd").new()
 		bot.rate = 6.0
 		await play(bot, 4.0)

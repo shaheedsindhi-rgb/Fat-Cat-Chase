@@ -66,7 +66,7 @@ func campaign() -> void:
 	var bot := _bot(float(args[2]) if args.size() > 2 else 4.6, float(args[3]) if args.size() > 3 else 0.75)
 	var chases := 0
 	await wait(1.0)
-	while not Save.all_done() and chases < 80:
+	while not Save.all_done() and chases < 130:
 		var i := Save.next_level()
 		var tell := Story.before(i)
 		if app.top() == "title":
@@ -79,7 +79,7 @@ func campaign() -> void:
 		if app.top() == "story":
 			check(app.stack[-1].data.parts == tell, "told %s instead of %s" % [app.stack[-1].data.parts, tell])
 			parts += tell.size()
-			await read_story(i % 5 == 3)
+			await read_story(i % 8 == 3)
 			await wait(0.8)
 		check(app.g != null, "chase didn't start")
 		if app.g == null:
@@ -102,7 +102,7 @@ func campaign() -> void:
 		if app.top() == "story":
 			parts += 1
 			check(D.level(i).boss, "a story page after %s" % D.level(i).id)
-			await read_story(i == 9)
+			await read_story(i == 15)
 			await wait(1.6)
 		check(app.top() == "result", "no result screen, but " + app.top())
 		check(app.g == null, "chase still running behind the result")
@@ -288,7 +288,7 @@ func _one_jump(spot: Vector2, presses: int, gap: float, flick := false) -> float
 ## back button, calls coming in, the window changing shape.
 func monkey() -> void:
 	await boot(true, false, rng.randf() < 0.5)
-	rich(rng.randi_range(0, 24))
+	rich(rng.randi_range(0, 39))
 	Save.treats = rng.randf_range(0.0, 30000.0)
 	app.go("title")
 	await wait(0.5)
@@ -417,7 +417,7 @@ func saves() -> void:
 	print("%d odd values tried" % n)
 	# a file from version 0.2, which knew no scores and no names
 	Save.reset()
-	rich(25)
+	rich(40)
 	Save.feast_best = 41
 	Save.fat = 1.3
 	Save.commit()

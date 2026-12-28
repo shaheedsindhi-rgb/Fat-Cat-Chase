@@ -278,6 +278,6 @@ func _finish() -> void:
 			Story.mark(id)
 	Save.commit()
 	# straight on to the chase with the music of that world
-	if Story.world_of(data.parts[-1]) < 0 or not data.parts[-1].begins_with("l"):
+	if Story.world_of(data.parts[-1]) < 0 or not (data.parts[-1][0] in ["l", "n"]):
 		Sound.music("home")
 	(data.then as Callable).call()

@@ -127,7 +127,7 @@ func _bot(rate := 6.0, skill := 1.0) -> RefCounted:
 ## One picture every few seconds in every world.
 func worlds() -> void:
 	await boot()
-	rich(24)
+	rich(39)
 	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1})
 	for id: String in D.DEX:
 		Save.met[id] = 1
@@ -139,7 +139,7 @@ func worlds() -> void:
 		Save.wear = {"fur": k[0], "hat": k[1], "face": k[2], "neck": k[3], "trail": k[4]}
 		Save.toy = toys[w]
 		Save.toys[toys[w]] = 3
-		await start(w * 5 + (3 if w != 2 else 2))
+		await start(w * D.PER + [4, 5, 3, 3, 5][w])
 		var bot := _bot(5.0, 0.85)
 		for i in 5:
 			await play(bot, 3.7)
@@ -150,14 +150,14 @@ func worlds() -> void:
 ## Every boss, once its music starts.
 func bosses() -> void:
 	await boot()
-	rich(24)
+	rich(39)
 	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1})
 	for id: String in D.DEX:
 		Save.met[id] = 1
 	for w in 5:
 		Save.toy = "bait"
 		Save.toys["bait"] = 1
-		await start(w * 5 + 4)
+		await start(D.boss_of(w))
 		var bot := _bot(7.5, 1.0)
 		app.g.stats.tap *= 1.5
 		await play(bot, 120.0, func() -> bool: return app.g.target() != null and app.g.target().boss)
@@ -172,13 +172,13 @@ func bosses() -> void:
 ## How heavy is a frame? Prints the numbers that matter on a phone.
 func speed() -> void:
 	await boot()
-	rich(24)
+	rich(39)
 	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1})
 	Save.helpers = {"kitten": 9, "vacuum": 3}
 	Save.wear.trail = "stars"
 	Save.wear.neck = "cape"
 	for w in 5:
-		await start(w * 5 + 3)
+		await start(w * D.PER + 5)
 		var bot := _bot(6.5, 0.9)
 		await play(bot, 3.0)
 		var most := 0
@@ -214,8 +214,8 @@ func sizes() -> void:
 	await wait(0.9)
 	await shot("c_wardrobe")
 	app.go("title")
-	Save.stars[8] = 1
-	await start(9)
+	Save.stars[14] = 1
+	await start(15)
 	var bot := _bot(6.0, 1.0)
 	await play(bot, 90.0, func() -> bool: return app.notes.busy())
 	await wait(0.6)
@@ -232,7 +232,7 @@ func sizes() -> void:
 ## Modifiers, toys and every kind of dinner.
 func extras() -> void:
 	await boot()
-	rich(24)
+	rich(39)
 	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1})
 	for id: String in D.DEX:
 		Save.met[id] = 1
@@ -292,7 +292,7 @@ func phone() -> void:
 ## bosses' own tricks.
 func tricks() -> void:
 	await boot()
-	rich(24)
+	rich(39)
 	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1})
 	for id: String in D.DEX:
 		Save.met[id] = 1
@@ -310,7 +310,7 @@ func tricks() -> void:
 	app.quit_chase()
 	await wait(0.8)
 	Save.toy = "yarn"
-	for item: Array in [[4, "windup"], [4, "tired"], [9, "dive"], [9, "aim"], [9, "dizzy"], [14, "aimhigh"], [19, "shout"], [19, "windup"], [24, "rockets"], [24, "laser"], [24, "hover"], [24, "hot"]]:
+	for item: Array in [[7, "windup"], [7, "tired"], [15, "dive"], [15, "aim"], [15, "dizzy"], [23, "aimhigh"], [31, "shout"], [31, "windup"], [39, "rockets"], [39, "laser"], [39, "hover"], [39, "hot"]]:
 		for id: String in D.TRAINING:
 			Save.training[id] = mini(D.TRAINING[id].max, item[0] / 2)
 		await start(item[0])
@@ -386,9 +386,9 @@ func story() -> void:
 		s._finish()
 		await wait(0.4)
 	for i in 5:
-		Save.stars[i * 5 + 4] = 3 if i < 2 else 0
+		Save.stars[D.boss_of(i)] = 3 if i < 2 else 0
 		if i >= 2:
-			Save.stars.erase(i * 5 + 4)
+			Save.stars.erase(D.boss_of(i))
 	Save.tips.erase("st_boss4")
 	app.go("title")
 	await wait(1.4)
@@ -401,11 +401,11 @@ func story() -> void:
 func bits() -> void:
 	await boot()
 	Save.tips = {"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1, "st_start": 1}
-	for i in range(1, 25):
-		var id := "l%d" % i
+	for i in D.LEVEL_COUNT:
+		var id: String = D.level(i).tale
 		if not Story.PARTS.has(id):
 			continue
-		Save.fat = 0.05 + i * 0.07
+		Save.fat = 0.05 + i * 0.045
 		app.open("story", {"parts": [id], "then": app.close, "last": "Chase!", "small": "%s  %s" % [D.level(i).id, D.level(i).name]})
 		var s: Node = app.stack[-1]
 		await wait(float(OS.get_environment("BIT")) if OS.get_environment("BIT") != "" else 1.62)
@@ -540,7 +540,7 @@ func knocked() -> void:
 ## Every level that has something of its own, and the bosses' high attacks.
 func twists() -> void:
 	await boot()
-	rich(24)
+	rich(39)
 	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1, "high": 1})
 	for id: String in D.DEX:
 		Save.met[id] = 1
@@ -555,18 +555,18 @@ func twists() -> void:
 		await shot("t_%02d_%s_b" % [lv, D.level(lv).twist])
 		app.quit_chase()
 		await wait(0.8)
-	for lv: int in [4, 9, 19, 24]:
+	for lv: int in [7, 15, 31, 39]:
 		await start(lv)
 		app.g.wave_no = app.g.waves.size() - 1
 		var watch := func() -> bool:
 			var m: RefCounted = app.g.target()
-			if m != null and m.boss and lv != 9:
+			if m != null and m.boss and lv != 15:
 				m.high = true
 			if app.g.health < 6:
 				app.g.health = 6
-			if m != null and m.boss and m.hp > 4 and lv == 4:
+			if m != null and m.boss and m.hp > 4 and lv == 7:
 				m.hp = 4
-			if lv == 9:
+			if lv == 15:
 				return app.g.props.any(func(p: RefCounted) -> bool: return p.kind == "mound" and p.x > app.g.cat.x + 80.0)
 			return app.g.hazards.any(func(z: RefCounted) -> bool: return z.high and z.t > 0.12)
 		await play(bot, 40.0, watch)
@@ -576,9 +576,9 @@ func twists() -> void:
 
 func mounds() -> void:
 	await boot()
-	rich(24)
+	rich(39)
 	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1, "high": 1})
-	await start(9)
+	await start(15)
 	await wait(2.0)
 	for i in 3:
 		app.g._molehill(app.g.cat.x + 160.0 + i * 90.0)
@@ -589,7 +589,7 @@ func mounds() -> void:
 	await shot("m_pause")
 	app.quit_chase()
 	await wait(0.8)
-	await start(5)
+	await start(8)
 	await wait(2.0)
 	touch(app.hud._spot("jump"), true, 1)
 	touch(app.hud._spot("jump"), false, 1)
