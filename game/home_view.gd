@@ -244,7 +244,7 @@ func _cat(p: Pen, off: float, visiting: bool) -> void:
 	o.sx = 1.0 / sqrt(sy)
 	o.jig = jig
 	o.nod = nod + sin(t * 0.8) * 0.015
-	o.blink = blink < 0.0
+	o.lids = 1.0 - sin(PI * clampf(-blink / 0.14, 0.0, 1.0))
 	o.mood = "happy" if pet_t > 0.0 else (mood if mood_t > 0.0 else "calm")
 	if visiting and given and owner_tier > 0:
 		o.paws_up = true

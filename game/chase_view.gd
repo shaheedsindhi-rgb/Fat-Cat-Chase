@@ -39,6 +39,17 @@ class Bit:
 	var vr := 0.0
 	var color := Color.WHITE
 
+## Somebody on the way into the cat's mouth, or, for a boss, out of the picture.
+class Meal:
+	var type := ""
+	var id := ""
+	var x := 0.0
+	var h := 0.0
+	var k := 1.0
+	var t := 0.0
+	var boss := false
+	var pilot := false
+
 class Word:
 	var text := ""
 	var x := 0.0
@@ -97,6 +108,18 @@ var wag := 0.0
 var spin := 0.0
 var last_v := 0.0
 var trail: Array[Vector2] = []     ## recent jump heights, so kittens can copy them
+var face := CatArt.Face.new()
+var ear := 0.0
+var ear_v := 0.0
+var meals: Array[Meal] = []
+var eaten_t := -1.0                ## seconds since the last bite that counted
+var eaten_skin := Color("eba09e")
+var crouch := 1.0
+var flop := 0.0
+var flip := 0.0                    ## a somersault: 1 at the start, 0 when round
+var bump_t := 9.0                  ## seconds since the cat ran into something
+var bump_slip := false
+var punch := 0.0                   ## the camera leans in for a moment
 
 var _stage: Node2D
 var _back: Node2D
@@ -162,6 +185,16 @@ func start(game: Chase, p_look: Dictionary, helpers: Dictionary) -> void:
 	jig_v = Vector2.ZERO
 	mood_t = 0.0
 	last_v = 0.0
+	face = CatArt.Face.new()
+	ear = 0.0
+	ear_v = 0.0
+	meals.clear()
+	eaten_t = -1.0
+	crouch = 1.0
+	flop = 0.0
+	flip = 0.0
+	bump_t = 9.0
+	punch = 0.0
 	var keep: Array = ["cat/" + String(look.fur)]
 	for e in g.roster:
 		if not keep.has("mice/" + String(e.type)):
@@ -284,6 +317,9 @@ func on(e: Dictionary) -> void:
 			Sound.play("jump2" if e.second else "jump")
 			sv += 3.4
 			dust(c.x, c.h, 7 if e.second else 5, -60.0)
+			if e.second:
+				flip = 1.0
+				bit("ring", c.x + 6.0, c.h + 4.0, 0.3, 58.0, Color(1.0, 1.0, 1.0, 0.8))
 		"slam":
 			Sound.play("slam")
 			sv += 2.0
@@ -360,6 +396,9 @@ func on(e: Dictionary) -> void:
 			jolt(9.0)
 			sv -= 3.0
 			feel("dizzy", 0.65)
+			bump_t = 0.0
+			bump_slip = e.kind == "slip"
+			ear_v -= 9.0
 			burst("star", nose - 10.0, c.h + 50.0, 6, 180.0, 7.0, [GOLD])
 			dust(c.x, 0.0, 7)
 			say({"trap": "SNAP!", "slip": "WHOOPS"}.get(e.kind, "BONK!"), c.x + 30.0, 118.0, 24.0, Color("ff8f7a"))
@@ -541,7 +580,9 @@ func _on_catch(e: Dictionary, c: Chase.Cat, gold: Color) -> void:
 	jolt(16.0 if m.boss else 5.0)
 	sv -= 2.6
 	jig_v.y -= 130.0
-	fat_v += 0.55 + m.fat * 3.0
+	fat_v += 0.3 + m.fat * 1.5
+	punch = 1.0
+	_swallow(m)
 	burst("spark" if m.type == "gold" else "star", m.x, m.h + 24.0, 22 if m.boss else 7, 360.0 if m.boss else 210.0, 7.0, [gold, Color.WHITE, Color("ff9db0")])
 	for i in (14 if m.boss else (12 if m.type == "gold" else 4)):
 		bit("treat", m.x, m.h + 24.0, 0.9, 8.0, Color.WHITE, randf_range(-66.0, 154.0), randf_range(190.0, 390.0), 700.0, 8.0)
@@ -558,6 +599,56 @@ func _on_catch(e: Dictionary, c: Chase.Cat, gold: Color) -> void:
 		shout(["CHOMP!", "GULP!", "GOTCHA!", "NOM!"][randi() % 4], 25.0, Color.WHITE, 0.85)
 
 
+## In it goes: the mouse flies to the mouth, the cheeks fill, down it slides.
+## A boss is too big a bite and leaves the picture through the sky.
+func _swallow(m: Chase.Mouse) -> void:
+	var o := Meal.new()
+	o.type = m.type
+	o.x = m.x
+	o.h = m.h
+	o.boss = m.boss
+	o.pilot = m.pilot
+	var baked := float(D.MICE[m.type].scale) if m.boss and not m.pilot else 1.0
+	o.k = m.scale / baked
+	if m.pilot:
+		o.id = "pilotheld"
+	elif m.type == "tin":
+		o.id = "held1"
+	elif m.type == "boo":
+		o.id = "run_0"
+	else:
+		o.id = "held"
+	meals.append(o)
+	if not m.boss:
+		eaten_t = 0.0
+		eaten_skin = Color(Art.sheet("mice/" + m.type).info.get("skin", "eba09e"))
+
+const GULP_AT := 0.6               ## when it goes down, in seconds after the bite
+const GULP_FOR := 0.4
+
+func _digest(dt: float) -> void:
+	if eaten_t >= 0.0:
+		var before := eaten_t
+		eaten_t += dt
+		if before < GULP_AT and eaten_t >= GULP_AT:
+			sv += 1.3
+		elif before < GULP_AT + GULP_FOR * 0.8 and eaten_t >= GULP_AT + GULP_FOR * 0.8:
+			# it lands in the belly
+			sv -= 1.5 + fat
+			jig_v.y += 70.0 + 60.0 * fat
+			fat_v += 0.5
+		elif eaten_t > GULP_AT + GULP_FOR:
+			eaten_t = -1.0
+	for i in range(meals.size() - 1, -1, -1):
+		var o := meals[i]
+		o.t += dt
+		if o.boss:
+			if o.t > 1.25:
+				bit("spark", o.x + 330.0 * 1.25, 640.0, 0.5, 26.0, Color("fffbe0"))
+				meals.remove_at(i)
+		elif o.t > 0.13:
+			meals.remove_at(i)
+
 # ---------------- movement of everything that is only for show ----------------
 
 func update(dt: float, moving: bool) -> void:
@@ -572,8 +663,7 @@ func update(dt: float, moving: bool) -> void:
 	var run := clampf((c.ve - 50.0) / 270.0, 0.0, 1.0)
 	if moving and c.ve > 12.0:
 		# a paw on the floor moves back exactly as fast as the floor does
-		var reach := (9.0 + 15.0 * run) * (1.0 - 0.25 * minf(1.0, fat))
-		phase += clampf(c.ve * 0.23 / reach, 0.4, 5.0) * dt
+		phase += clampf(CatArt.down_of(run) * c.ve / (2.0 * CatArt.reach_of(run, fat)), 0.4, 4.6) * dt
 	wag += lerpf(2.4, 13.0, run) * dt
 	spin += (2.75 + 4.25 * run) * dt
 
@@ -582,7 +672,7 @@ func update(dt: float, moving: bool) -> void:
 	last_v = c.ve
 	var soft := 0.35 + minf(1.4, fat)
 	jig_v.x += (-jig.x * 190.0 - jig_v.x * 9.0 - acc * 0.05 * soft) * dt
-	jig_v.y += (-jig.y * 230.0 - jig_v.y * 9.0 + sin(phase * TAU * 2.0) * 420.0 * run * soft * (1.0 if c.ground else 0.0)) * dt
+	jig_v.y += (-jig.y * 230.0 - jig_v.y * 8.0 + sin(phase * TAU + 0.6) * 520.0 * run * soft * (1.0 if c.ground else 0.0)) * dt
 	jig += jig_v * dt
 	jig = jig.clamp(Vector2(-9.0, -8.0) * soft, Vector2(9.0, 9.0) * soft)
 	sv += ((1.0 - sy) * 260.0 - sv * 15.0) * dt
@@ -593,10 +683,20 @@ func update(dt: float, moving: bool) -> void:
 	air = _to(air, 0.0 if c.ground else 1.0, 18.0, dt)
 	if c.ground and air < 0.02:
 		air = 0.0
-	tilt = _to(tilt, (0.12 if c.stun > 0.0 else 0.0) if c.ground else clampf(-c.vh / 1900.0, -0.32, 0.3), 12.0, dt)
+	tilt = _to(tilt, 0.0 if c.ground else clampf(-c.vh / 1900.0, -0.32, 0.3), 12.0, dt)
 	blink -= dt
-	if blink < -0.13:
+	if blink < -0.15:
 		blink = randf_range(1.6, 4.6)
+	bump_t += dt
+	punch = maxf(0.0, punch - dt * 4.0)
+	flip = maxf(0.0, flip - dt / 0.44) if not c.ground else 0.0
+	crouch = _to(crouch, 1.0 if g.phase == "ready" else 0.0, 14.0, dt)
+	flop = _to(flop, 1.0 if c.slam else 0.0, 22.0 if c.slam else 14.0, dt)
+	# ears lag behind whatever the rest of the cat does
+	var ear_to := 0.42 * run + 0.13 * run * sin(TAU * phase) + clampf(c.vh / 1700.0, -0.4, 0.35) * air
+	ear_v += ((ear_to - ear) * 320.0 - ear_v * 17.0 + clampf(acc, -1500.0, 1500.0) * 0.004) * dt
+	ear = clampf(ear + ear_v * dt, -0.6, 0.95)
+	_digest(dt)
 	mood_t -= dt
 	trail.append(Vector2(t, c.h))
 	while trail.size() > 90:
@@ -613,6 +713,7 @@ func update(dt: float, moving: bool) -> void:
 	if g.phase == "ready":
 		want = 1.12
 	zoom = _to(zoom, want, 2.6, dt)
+	_make_face(m, gap, dt)
 	focus = _to(focus, _focus() * (1.0 - 0.16 * run), 2.0, dt)
 	cam = c.x
 	shake = maxf(0.0, shake - dt * 34.0)
@@ -669,6 +770,32 @@ func update(dt: float, moving: bool) -> void:
 	_pose_mice(dt, moving)
 	Sound.hurry(g.zooming())
 	_place()
+
+## What the cat thinks of it all, and where it looks.
+func _make_face(m: Chase.Mouse, gap: float, dt: float) -> void:
+	var c := g.cat
+	var want := "calm"
+	if ko > 0.01 or c.stun > 0.02:
+		want = "dizzy"
+	elif c.boost > 0.0:
+		want = "scared"
+	elif g.zooming():
+		want = "wild"
+	elif mood_t > 0.0:
+		want = mood
+	elif g.phase == "ready":
+		want = "hungry" if c.wiggle > 0.35 else "focus"
+	elif m != null and gap < 105.0 and not m.dug and not m.phased:
+		want = "hungry"
+	elif m != null and is_finite(m.hole) and m.hole - m.x < maxf(150.0, m.v) and m.type != "gold":
+		want = "worried"
+	elif gap < 330.0:
+		want = "focus"
+	face.toward(want, dt)
+	var to := Vector2(1.0, 0.0)
+	if m != null:
+		to = Vector2(maxf(60.0, m.x - c.x - 50.0), (c.h + 50.0) - (m.h + 16.0 * m.scale)).normalized()
+	face.look = face.look.lerp(to, 1.0 - exp(-10.0 * dt))
 
 static func _to(from: float, to: float, rate: float, dt: float) -> float:
 	return to + (from - to) * exp(-rate * dt)
@@ -790,6 +917,7 @@ func _paint_world(ci: CanvasItem) -> void:
 	for o in g.shots:
 		if _seen(o.x):
 			_paint_shot(p, o)
+	_paint_meals(p)
 	_paint_cat(p)
 	_paint_effects(p)
 	_paint_bits(p)
@@ -945,38 +1073,39 @@ func _paint_cat(p: Pen) -> void:
 	o.wag = wag
 	o.spin = spin
 	o.air = air
-	o.rise = clampf(c.vh / 700.0, -1.0, 1.0)
+	o.rise = clampf(c.vh / 640.0, -1.0, 1.0)
 	o.tilt = tilt
 	o.sx = sx
 	o.sy = sy
 	o.jig = jig
+	o.state = face
+	o.ears = ear
 	o.lunge = c.lunge * 5.0
+	o.crouch = crouch
+	o.flop = flop
+	o.lids = 1.0 - sin(PI * clampf(-blink / 0.15, 0.0, 1.0))
+	o.mood = "scared" if c.boost > 0.0 else "calm"
+	o.blur = 1.0 if g.zooming() else 0.0
 	o.chomp = sin(c.chomp / 0.3 * PI) if c.chomp > 0.0 else 0.0
-	o.blink = blink < 0.0
+	if eaten_t >= 0.0:
+		o.chomp = 1.0 if eaten_t < 0.12 else 0.0
+		if eaten_t >= 0.12 and eaten_t < GULP_AT:
+			o.cheeks = 1.0
+			o.slurp = 1.0 - smoothstep(0.14, 0.5, eaten_t)
+			o.slurp_color = eaten_skin
+		elif eaten_t >= GULP_AT:
+			o.gulp = (eaten_t - GULP_AT) / GULP_FOR
 	if g.phase == "ready":
-		o.mood = "focus"
 		o.wiggle = 0.35 + c.wiggle
-		o.head_bob = 6.0 + 4.0 * c.wiggle
-	elif c.stun > 0.02:
-		o.mood = "dizzy"
-	elif c.boost > 0.0:
-		o.mood = "scared"
-	elif g.zooming():
-		o.mood = "wild"
-	elif mood_t > 0.0:
-		o.mood = mood
-	elif gap < 300.0:
-		o.mood = "focus"
 	if ko > 0.01:
 		o.run = 0.0
-		o.mood = "dizzy"
 		o.phase = 0.2 + 0.05 * sin(t * 9.0)      # paws in the air, still twitching
 	var s := 1.0 - minf(0.5, c.h / 420.0)
 	# darker in the air, so you can see where it will land
 	p.oval(x + 6.0, 3.0, (42.0 + 16.0 * minf(1.4, fat)) * s, (7.0 + 1.5 * air) * s, Color(SHADE, 0.3 + 0.22 * air))
 	if g.zooming() or c.boost > 0.0:
 		var ghost := CatArt.Look.new()
-		for k: String in ["fur", "fat", "t", "run", "air", "rise", "tilt", "sx", "sy", "mood", "wag"]:
+		for k: String in ["fur", "fat", "t", "run", "air", "rise", "tilt", "sx", "sy", "mood", "wag", "ears", "flop"]:
 			ghost.set(k, o.get(k))
 		ghost.bare = true
 		for q: Vector2 in [Vector2(62.0, 0.16), Vector2(32.0, 0.3)]:
@@ -998,6 +1127,18 @@ func _paint_cat(p: Pen) -> void:
 		p.move(0.0, -mid - 34.0 * sin(ko * PI) - 5.0 * ko)
 		p.turn(PI * 0.96 * ko)
 		p.move(0.0, mid)
+	elif flip > 0.0:
+		# right round, once
+		var mid := 42.0 + 12.0 * minf(1.4, fat)
+		p.move(4.0, -mid)
+		p.turn(TAU * (1.0 - flip * flip * (3.0 - 2.0 * flip)))
+		p.move(-4.0, mid)
+	elif bump_t < 0.5 and air < 0.5:
+		# over the nose, or up on the tail after a banana
+		var q := sin(PI * minf(1.0, bump_t / 0.5))
+		p.move(-22.0 if bump_slip else 26.0, -15.0 * q)
+		p.turn((-0.62 if bump_slip else 0.5) * q)
+		p.move(22.0 if bump_slip else -26.0, 0.0)
 	if c.inv > 0.0 and c.stun <= 0.0 and ko < 0.01 and sin(t * 40.0) > 0.3:
 		p.alpha = 0.55
 	CatArt.draw_run(p, o)
@@ -1006,6 +1147,34 @@ func _paint_cat(p: Pen) -> void:
 	if c.slow > 0.0:
 		for i in 3:
 			p.oval(x - 20.0 + i * 24.0, -4.0 - absf(sin(t * 2.0 + i * 2.1)) * 5.0, 11.0, 5.0, Color(1.0, 0.82, 0.29, minf(1.0, c.slow * 2.0)))
+
+func _paint_meals(p: Pen) -> void:
+	var c := g.cat
+	var k := CatArt.shape(fat)
+	for o in meals:
+		var sh := Art.sheet("mice/" + o.type)
+		if o.boss:
+			# up, up and away, getting smaller
+			var q := o.t / 1.25
+			p.push()
+			p.move(_x(o.x + 330.0 * o.t), -o.h - 1050.0 * o.t + 430.0 * o.t * o.t)
+			p.turn(o.t * 13.0)
+			var small := o.k * lerpf(1.0, 0.06, q * q * (3.0 - 2.0 * q))
+			p.size(small, small)
+			p.move(0.0, 34.0)
+			p.img(sh, o.id)
+			p.pop()
+			continue
+		var q := clampf(o.t / 0.12, 0.0, 1.0)
+		var to := Vector2(_x(c.x) + float(k.hx) + 13.0, -c.h + float(k.hy) + 14.0)
+		var at := Vector2(_x(o.x), -o.h - 14.0).lerp(to, q * q)
+		p.push()
+		p.move(at.x, at.y)
+		p.turn(-0.9 * q)
+		p.size(o.k * lerpf(1.0, 0.3, q), o.k * lerpf(1.0, 0.3, q))
+		p.move(0.0, 14.0)
+		p.img(sh, o.id)
+		p.pop()
 
 ## Kittens and the robot vacuum trot along behind.
 func _paint_friends(p: Pen) -> void:

@@ -117,6 +117,99 @@ func stroke(points: PackedVector2Array, width: float, color: Color) -> void:
 		ci.draw_set_transform_matrix(m * Transform2D(d.angle(), points[i]))
 		ci.draw_texture_rect_region(b.tex, Rect2(0.0, -r, l, r * 2.0), bar, c)
 
+## A pile of soft tubes and blobs that goes to the screen in one piece: legs,
+## tails and paws. They can be thick at one end and thin at the other.
+class Tubes:
+	var at := PackedVector2Array()
+	var uv := PackedVector2Array()
+	var col := PackedColorArray()
+	var idx := PackedInt32Array()
+
+	static var ready := false
+	static var pad := 16.0
+	static var side_u := 0.0
+	static var v0 := 0.0
+	static var v1 := 0.0
+	static var disc := Rect2()
+
+	func _init() -> void:
+		if ready:
+			return
+		ready = true
+		var b := Art.bits
+		var full := b.tex.get_size()
+		var bar: Rect2 = b.src["bar"]
+		var d: Rect2 = b.src["disc"]
+		pad = -float(b.dst["disc"].position.x) / 16.0
+		side_u = bar.get_center().x / full.x
+		v0 = bar.position.y / full.y
+		v1 = bar.end.y / full.y
+		disc = Rect2(d.position / full, d.size / full)
+
+	## r0 and r1 are the radius at the start and at the end, mid the one halfway.
+	func tube(points: PackedVector2Array, r0: float, mid: float, r1: float, color: Color, grow := 0.0) -> void:
+		var n := points.size()
+		if n < 2:
+			return
+		var first := at.size()
+		for i in n:
+			var q := float(i) / (n - 1)
+			var r := (lerpf(r0, mid, q * 2.0) if q < 0.5 else lerpf(mid, r1, q * 2.0 - 1.0)) + grow
+			var d := points[mini(n - 1, i + 1)] - points[maxi(0, i - 1)]
+			var side := Vector2(-d.y, d.x).normalized() * r * pad
+			at.append(points[i] - side)
+			at.append(points[i] + side)
+			uv.append(Vector2(side_u, v0))
+			uv.append(Vector2(side_u, v1))
+			col.append(color)
+			col.append(color)
+			if i > 0:
+				var a := first + i * 2
+				idx.append_array(PackedInt32Array([a - 2, a - 1, a + 1, a - 2, a + 1, a]))
+		blob(points[0], r0 + grow, r0 + grow, 0.0, color)
+		blob(points[n - 1], r1 + grow, r1 + grow, 0.0, color)
+
+	func blob(c: Vector2, rx: float, ry: float, rot: float, color: Color) -> void:
+		var x := Vector2(cos(rot), sin(rot)) * rx * pad
+		var y := Vector2(-sin(rot), cos(rot)) * ry * pad
+		var a := at.size()
+		at.append_array(PackedVector2Array([c - x - y, c + x - y, c + x + y, c - x + y]))
+		uv.append_array(PackedVector2Array([disc.position, Vector2(disc.end.x, disc.position.y), disc.end, Vector2(disc.position.x, disc.end.y)]))
+		for i in 4:
+			col.append(color)
+		idx.append_array(PackedInt32Array([a, a + 1, a + 2, a, a + 2, a + 3]))
+
+## Draws what is in the pile, at the pen, and empties it.
+func pour(b: Tubes) -> void:
+	if b.idx.is_empty():
+		return
+	if alpha < 1.0:
+		for i in b.col.size():
+			b.col[i].a *= alpha
+	ci.draw_set_transform_matrix(m)
+	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), b.idx, b.at, b.col, b.uv, PackedInt32Array(), PackedFloat32Array(), Art.bits.tex.get_rid())
+	b.at.clear()
+	b.uv.clear()
+	b.col.clear()
+	b.idx.clear()
+
+## A sprite on a grid of points that somebody has pulled out of shape.
+## points = (nx + 1) * (ny + 1) places for the corners, row by row.
+func bent(s: Art.Sheet, id: String, points: PackedVector2Array, nx: int, ny: int, tint := Color.WHITE) -> void:
+	var src: Rect2 = s.src[id]
+	var full := s.tex.get_size()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for j in ny + 1:
+		for i in nx + 1:
+			uvs.append((src.position + Vector2(float(i) / nx, float(j) / ny) * src.size) / full)
+	for j in ny:
+		for i in nx:
+			var a := j * (nx + 1) + i
+			idx.append_array(PackedInt32Array([a, a + 1, a + nx + 2, a, a + nx + 2, a + nx + 1]))
+	ci.draw_set_transform_matrix(m)
+	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), idx, points, PackedColorArray([_tint(tint)]), uvs, PackedInt32Array(), PackedFloat32Array(), s.tex.get_rid())
+
 func limb(points: PackedVector2Array, width: float, color: Color, edge := 2.6) -> void:
 	stroke(points, width + edge * 2.0, INK)
 	stroke(points, width, color)
@@ -156,6 +249,10 @@ const OUTLINE := 1.0
 
 
 ## Points along a curve, for limbs and tails.
+## A curve from a to c that goes through b halfway.
+static func over(a: Vector2, b: Vector2, c: Vector2, n := 6) -> PackedVector2Array:
+	return quad(a, b * 2.0 - (a + c) * 0.5, c, n)
+
 static func quad(a: Vector2, b: Vector2, c: Vector2, n := 6) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for i in n + 1:
