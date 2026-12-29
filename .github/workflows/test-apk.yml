@@ -22,7 +22,7 @@ jobs:
   apk:
     name: Build the app
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
 
@@ -65,9 +65,23 @@ jobs:
             -dname "CN=Fat Cat Chase test build" -keystore ~/test-key/test.keystore
           echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$HOME/test-key/test.keystore" >> "$GITHUB_ENV"
 
+      # packing the pictures as small as they go takes minutes, without losing anything
+      # of them, so the result is kept for the next build
+      - uses: actions/cache@v6
+        with:
+          path: .godot/imported
+          key: pictures-${{ hashFiles('art/**', 'sound/**', 'fonts/**') }}
+          restore-keys: pictures-
+
+      - name: Pack the pictures
+        run: |
+          sed -i 's|^textures/vram_compression/import_etc2_astc=true$|&\ntextures/webp_compression/compression_method=6\ntextures/webp_compression/lossless_compression_factor=100.0|' project.godot
+          grep webp project.godot
+          time godot --headless --path . --import > /dev/null
+          du -sh .godot/imported
+
       - name: Check the rules
         run: |
-          godot --headless --path . --import
           godot --headless --path . --script res://tests/bots.gd -- quick | tee bots.txt
           ! grep -q PROBLEM bots.txt
 
