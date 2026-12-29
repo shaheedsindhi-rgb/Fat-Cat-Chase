@@ -21,6 +21,53 @@ const LYING := {
 	"moon": [[132.0, 560.0, 1.0, ["prints", "crystal", "star", "peek", "pit"]], [246.0, 720.0, 1.4, ["pit", "tracks", "star", "crystal"]]],
 }
 
+## The hour and the weather. tone goes over the scenery (floor over the ground, if that
+## is lit in another way) and cast over everybody who runs there, sky takes the place of the usual sky, haze hangs over the ground,
+## late is how much the lamps, the moon and the fireflies show.
+const LIGHT := {
+	"kitchen": {
+		"morning": {"tone": Color(1.0, 0.94, 0.95), "haze": Color(1.0, 0.7, 0.66, 0.16)},
+		"gold": {"tone": Color(1.0, 0.85, 0.7), "cast": Color(1.0, 0.97, 0.92), "haze": Color(1.0, 0.6, 0.2, 0.2)},
+		"dusk": {"tone": Color(0.7, 0.57, 0.8), "cast": Color(0.96, 0.92, 0.98), "haze": Color(0.4, 0.16, 0.5, 0.2), "late": 0.5},
+		"night": {"tone": Color(0.36, 0.42, 0.74), "cast": Color(0.9, 0.92, 1.0), "haze": Color(0.12, 0.16, 0.46, 0.24), "late": 1.0},
+	},
+	"garden": {
+		"morning": {"sky": [Color("ffb3b0"), Color("ffd9bd"), Color("fff4d8")], "tone": Color(1.0, 0.95, 0.94), "sun": Color(1.0, 0.9, 0.84), "haze": Color(1.0, 0.86, 0.72, 0.3)},
+		"gold": {"sky": [Color("f38f5c"), Color("ffbd72"), Color("ffe9ae")], "tone": Color(1.0, 0.85, 0.66), "cast": Color(1.0, 0.96, 0.9), "sun": Color(1.0, 0.82, 0.5), "haze": Color(1.0, 0.68, 0.24, 0.26)},
+		"rain": {"sky": [Color("64829b"), Color("8ba5b4"), Color("b9c9c9")], "tone": Color(0.68, 0.78, 0.82), "cast": Color(0.93, 0.96, 1.0), "sun": Color(1.0, 1.0, 1.0, 0.0), "haze": Color(0.72, 0.82, 0.88, 0.24), "weather": "rain"},
+		"dusk": {"sky": [Color("3a3780"), Color("a0508f"), Color("ff9c78")], "tone": Color(0.62, 0.56, 0.78), "cast": Color(0.96, 0.92, 0.98), "sun": Color(1.0, 0.72, 0.56), "haze": Color(1.0, 0.45, 0.4, 0.18), "late": 0.6},
+		"night": {"sky": [Color("131a4c"), Color("243e80"), Color("3d70a2")], "tone": Color(0.36, 0.48, 0.74), "cast": Color(0.9, 0.93, 1.0), "sun": Color(0.86, 0.92, 1.0), "haze": Color(0.2, 0.36, 0.7, 0.18), "late": 1.0},
+	},
+	"roofs": {
+		"sunset": {"sky": [Color("4b2b80"), Color("bb4a7a"), Color("ff8258"), Color("ffcf70")], "tone": Color(1.2, 0.88, 0.86), "cast": Color(1.0, 0.95, 0.92), "sun": Color(1.0, 0.86, 0.6), "haze": Color(1.0, 0.5, 0.2, 0.2)},
+		"late": {"sky": [Color("090d30"), Color("18235c"), Color("2e4a8c"), Color("5a86bd")], "tone": Color(0.86, 0.86, 1.12), "cast": Color(0.93, 0.96, 1.0), "sun": Color(0.96, 0.98, 1.0), "haze": Color(0.3, 0.5, 0.9, 0.16), "late": 1.0},
+		"dawn": {"sky": [Color("5566bd"), Color("bd8ecb"), Color("ffb3a6"), Color("ffe3b0")], "tone": Color(1.3, 1.08, 1.05), "sun": Color(1.0, 1.0, 1.0, 0.5), "haze": Color(1.0, 0.72, 0.6, 0.22)},
+		"snow": {"sky": [Color("18245a"), Color("385092"), Color("7c98c8"), Color("c6d6ec")], "tone": Color(1.06, 1.03, 1.18), "cast": Color(0.95, 0.98, 1.0), "sun": Color(0.94, 0.98, 1.0, 0.8), "haze": Color(0.8, 0.9, 1.0, 0.2), "weather": "snow"},
+		"storm": {"sky": [Color("10122a"), Color("20284a"), Color("37446a"), Color("566584")], "tone": Color(0.78, 0.78, 0.98), "cast": Color(0.93, 0.95, 1.0), "sun": Color(1.0, 1.0, 1.0, 0.0), "haze": Color(0.4, 0.5, 0.7, 0.18), "weather": "storm"},
+	},
+	"sewer": {
+		"blue": {"tone": Color(0.72, 0.9, 1.3), "cast": Color(0.95, 0.98, 1.0), "haze": Color(0.2, 0.5, 1.0, 0.14)},
+		"drip": {"tone": Color(0.86, 1.04, 1.12), "haze": Color(0.4, 0.8, 0.9, 0.12), "weather": "drip"},
+		"purple": {"tone": Color(1.2, 0.74, 1.4), "floor": Color(0.9, 1.0, 1.1), "cast": Color(1.0, 0.95, 1.0), "haze": Color(0.8, 0.3, 1.0, 0.16)},
+		"gold": {"tone": Color(1.5, 1.06, 0.7), "cast": Color(1.0, 0.97, 0.92), "haze": Color(1.0, 0.6, 0.16, 0.2)},
+		"red": {"tone": Color(1.55, 0.72, 0.72), "floor": Color(1.9, 0.72, 0.5), "cast": Color(1.0, 0.94, 0.93), "haze": Color(1.0, 0.2, 0.16, 0.2)},
+	},
+	"moon": {
+		"blue": {"sky": [Color("040b2a"), Color("0d2a5e"), Color("20568f")], "tone": Color(0.8, 0.92, 1.14), "floor": Color(0.9, 0.94, 1.3), "cast": Color(0.95, 0.98, 1.0), "haze": Color(0.24, 0.6, 1.0, 0.16)},
+		"pink": {"sky": [Color("2a0a3e"), Color("701f6c"), Color("cb548e")], "tone": Color(1.12, 0.86, 0.98), "haze": Color(1.0, 0.4, 0.7, 0.18)},
+		"aurora": {"sky": [Color("051228"), Color("0b2c48"), Color("18565e")], "tone": Color(0.88, 1.0, 1.02), "floor": Color(0.92, 0.97, 1.1), "cast": Color(0.95, 1.0, 0.98), "haze": Color(0.2, 0.9, 0.7, 0.14), "weather": "aurora"},
+		"red": {"sky": [Color("1a0518"), Color("4d1028"), Color("9c3630")], "tone": Color(1.14, 0.76, 0.7), "cast": Color(1.0, 0.95, 0.93), "haze": Color(1.0, 0.3, 0.12, 0.2)},
+	},
+}
+## Endless: the hours go by between one boss and the next.
+const HOURS := {
+	"kitchen": ["", "gold", "dusk", "night"],
+	"garden": ["morning", "", "gold", "dusk"],
+	"roofs": ["sunset", "", "late", "dawn"],
+	"sewer": ["", "blue", "purple", "gold"],
+	"moon": ["", "blue", "pink", "red"],
+}
+
 const TILE := 92.0
 const RIM := 0.3
 
@@ -37,9 +84,19 @@ var layers: Array[Layer] = []
 var floors: Array[Layer] = []
 var _extra: Dictionary = {}
 var _decor: Art.Sheet
+var shift := 0.0               ## where along the way this level begins
+var sky: Array = []
+var tone := Color.WHITE
+var ground := Color.WHITE
+var cast := Color.WHITE
+var sun := Color.WHITE
+var haze := Color(1.0, 1.0, 1.0, 0.0)
+var late := 0.0
+var weather := ""
+var _tile_tone := Color.WHITE
 static var _stars := PackedVector3Array()
-static var _tile_index := PackedInt32Array()
-static var _tile_colors := PackedColorArray()
+var _tile_index := PackedInt32Array()
+var _tile_colors := PackedColorArray()
 
 
 func _init(world_id: String) -> void:
@@ -63,6 +120,31 @@ func _init(world_id: String) -> void:
 		for i in 90:
 			_stars.append(Vector3(r.randf(), r.randf(), r.randf()))
 
+	light("")
+
+## Sets the hour, or something between two of them.
+func light(a: String, b := "", k := 0.0) -> void:
+	var from: Dictionary = LIGHT[id].get(a, {})
+	var to: Dictionary = LIGHT[id].get(b, {}) if k > 0.0 else from
+	var usual: Array = SKY[id]
+	tone = _between(from, to, "tone", Color.WHITE, k)
+	ground = (from.get("floor", from.get("tone", Color.WHITE)) as Color).lerp(to.get("floor", to.get("tone", Color.WHITE)), k)
+	cast = _between(from, to, "cast", Color.WHITE, k)
+	sun = _between(from, to, "sun", Color.WHITE, k)
+	haze = _between(from, to, "haze", Color(from.get("haze", to.get("haze", Color.WHITE)), 0.0), k)
+	late = lerpf(from.get("late", 0.0), to.get("late", 0.0), k)
+	weather = from.get("weather", "")
+	var sky_a: Array = from.get("sky", usual)
+	var sky_b: Array = to.get("sky", usual)
+	sky = []
+	for i in usual.size():
+		var c: Color = (sky_a[i] as Color).lerp(sky_b[i], k)
+		# a wall has the same colour all the way up
+		sky.append(c * Color(tone, 1.0) if id in ["kitchen", "sewer"] else c)
+
+func _between(a: Dictionary, b: Dictionary, what: String, usual: Color, k: float) -> Color:
+	return (a.get(what, usual) as Color).lerp(b.get(what, usual), k)
+
 func _pic(name_: String) -> Texture2D:
 	return Art.picture("worlds/" + name_)
 
@@ -79,34 +161,127 @@ func _layer(key: String, info: Dictionary) -> Layer:
 
 ## Must be called on a canvas item that repeats its textures.
 ## w, top, depth: size of the view in units. focus: where the cat stands.
-func draw(p: Pen, w: float, top: float, depth: float, zoom: float, focus: float, cam: float, t: float) -> void:
-	var sky: Array = SKY[id]
+func draw(p: Pen, w: float, top: float, depth: float, zoom: float, focus: float, at: float, t: float) -> void:
+	var cam := at + shift
 	var n := sky.size() - 1
 	for i in n:
 		p.fade_rect(0.0, -top + top * i / n - 1.0, w, top / n + 2.0, sky[i], sky[i + 1])
 	match id:
-		"garden": _sun(p, w * 0.76, -top * 0.8, 1.0)
+		"garden":
+			if late > 0.0:
+				_twinkle(p, w, top, 44, 0.5, t, late)
+			_sun(p, w * 0.76, -top * 0.8, 1.0)
 		"roofs":
-			_twinkle(p, w, top, 50, 0.62, t)
+			if sun.a > 0.0:
+				_twinkle(p, w, top, 50, 0.62, t, 1.0 if sun.a > 0.9 else 0.35)
 			_sun(p, w * 0.7, -top * 0.74, 1.0)
 		"moon":
 			_twinkle(p, w, top, 90, 0.9, t)
+			if weather == "aurora":
+				_aurora(p, w, top, t)
 			_sun(p, w * 0.27, -top * 0.74, 1.0)
+	if weather == "storm":
+		_lightning(p, w, top, t)
+	p.tone = tone
 	for l in layers:
 		_slide(p, l.tex, l.w, l.y, l.h, cam * l.p + l.drift * t, w, focus, (1.0 + (zoom - 1.0) * l.p) / zoom)
 	_alive(p, w, top, cam, t, zoom, focus)
+	p.tone = tone
+	if haze.a > 0.0:
+		p.tone = Color.WHITE
+		p.fade_rect(0.0, -minf(top, 420.0), w, minf(top, 420.0), Color(haze, 0.0), haze)
+	p.tone = ground
 	_floor(p, w, depth, focus, cam, t)
+	p.tone = Color.WHITE
+	if haze.a > 0.0:
+		p.fade_rect(0.0, 0.0, w, depth * 0.5, haze, Color(haze, 0.0))
+	if weather in ["rain", "storm", "drip"]:
+		_ripples(p, w, focus, cam, t)
+	elif weather == "snow":
+		_snowed(p, w, focus, cam)
 
 func _sun(p: Pen, x: float, y: float, k: float) -> void:
 	p.ci.draw_set_transform_matrix(p.m)
-	p.ci.draw_texture_rect(_extra.sky, Rect2(x - 120.0 * k, y - 120.0 * k, 240.0 * k, 240.0 * k), false)
+	if sun.a > 0.0:
+		p.ci.draw_texture_rect(_extra.sky, Rect2(x - 120.0 * k, y - 120.0 * k, 240.0 * k, 240.0 * k), false, sun)
 
-func _twinkle(p: Pen, w: float, top: float, n: int, deep: float, t: float) -> void:
+## Curtains of light, far away.
+func _aurora(p: Pen, w: float, top: float, t: float) -> void:
+	p.ci.draw_set_transform_matrix(p.m)
+	for j in 3:
+		var points := PackedVector2Array()
+		var colors := PackedColorArray()
+		var index := PackedInt32Array()
+		var c: Color = [Color(0.36, 1.0, 0.72), Color(0.42, 0.86, 1.0), Color(0.78, 0.5, 1.0)][j]
+		for i in 15:
+			var x := w * i / 14.0
+			var low := -top * (0.44 + 0.13 * j) + sin(x * 0.012 + t * 0.35 + j * 2.0) * 26.0 + sin(x * 0.031 - t * 0.5) * 9.0
+			var tall := 120.0 + 46.0 * sin(x * 0.02 - t * 0.42 + j * 1.7)
+			var a := (0.26 + 0.14 * sin(x * 0.045 + t * 0.9 + j)) * (0.5 + 0.5 * sin(t * 0.23 + j * 2.1 + x * 0.004))
+			points.append_array(PackedVector2Array([Vector2(x, low - tall), Vector2(x, low), Vector2(x, low + 16.0)]))
+			colors.append_array(PackedColorArray([Color(c, 0.0), Color(c, a), Color(c, 0.0)]))
+			if i < 14:
+				var o := i * 3
+				index.append_array(PackedInt32Array([o, o + 1, o + 4, o, o + 4, o + 3, o + 1, o + 2, o + 5, o + 1, o + 5, o + 4]))
+		RenderingServer.canvas_item_add_triangle_array(p.ci.get_canvas_item(), index, points, colors)
+
+const BOLT_EVERY := 6.4
+
+## How bright the sky is right now: two flickers and it is over.
+func bolt(t: float) -> float:
+	var u := fposmod(t, BOLT_EVERY)
+	return exp(-u * 11.0) + (0.7 * exp(-(u - 0.24) * 15.0) if u > 0.24 else 0.0)
+
+func _lightning(p: Pen, w: float, top: float, t: float) -> void:
+	var f := bolt(t)
+	if f < 0.02:
+		return
+	p.fade_rect(0.0, -top, w, top, Color(0.74, 0.8, 1.0, 0.34 * f), Color(0.8, 0.86, 1.0, 0.2 * f))
+	var n := floori(t / BOLT_EVERY)
+	var at := Vector2(w * (0.18 + 0.64 * fposmod(sin(n * 12.9) * 4375.5, 1.0)), -top)
+	var points := PackedVector2Array([at])
+	for i in 7:
+		at += Vector2((fposmod(sin(n * 7.1 + i * 3.7) * 958.5, 1.0) - 0.5) * 74.0, top * 0.09)
+		points.append(at)
+	p.stroke(points, 9.0, Color(0.7, 0.8, 1.0, 0.3 * f))
+	p.stroke(points, 3.4, Color(1.0, 1.0, 1.0, minf(1.0, f)))
+
+## Drops on the floor.
+func _ripples(p: Pen, w: float, focus: float, cam: float, t: float) -> void:
+	for i in 5 if weather == "drip" else 13:
+		var q := t * (1.5 + (i % 3) * 0.2) + i * 0.37
+		var n := floorf(q)
+		q -= n
+		var y := 8.0 + fposmod(i * 47.0 + n * 71.0, 200.0)
+		var x := fposmod(i * 131.0 + n * 217.0 - cam * _pace(y) + focus, w)
+		p.push()
+		p.move(x, y)
+		p.size(1.0, 0.36)
+		var r := (5.0 + 17.0 * q) * (1.0 + y * 0.003)
+		p.img_at(Art.bits, "ring", 0.0, 0.0, r / 50.0, 0.0, Color(0.88, 0.95, 1.0, 0.55 * (1.0 - q)))
+		p.pop()
+		if q < 0.3 and weather != "drip":
+			p.oval(x, y - q * 26.0, 1.5, 2.6, Color(0.9, 0.96, 1.0, 0.7))
+
+## Snow along the edge of the roof, and a little of it on the tiles.
+func _snowed(p: Pen, w: float, focus: float, cam: float) -> void:
+	p.fade_rect(0.0, 2.0, w, 46.0, Color(0.95, 0.98, 1.0, 0.75), Color(0.95, 0.98, 1.0, 0.0))
+	var n := floori((cam - focus - 40.0) / 34.0)
+	while true:
+		var x := focus + n * 34.0 - cam
+		if x > w + 40.0:
+			break
+		var r := fposmod(sin(n * 12.9898) * 43758.5453, 1.0)
+		p.oval(x, 1.5 + 2.0 * r, 25.0 + 8.0 * r, 4.6 + 3.4 * r, Color(0.8, 0.88, 0.98))
+		p.oval(x, 0.2 + 2.0 * r, 24.0 + 8.0 * r, 3.8 + 3.0 * r, Color.WHITE)
+		n += 1
+
+func _twinkle(p: Pen, w: float, top: float, n: int, deep: float, t: float, show := 1.0) -> void:
 	for i in n:
 		var s := _stars[i]
 		var r := 0.8 + s.z * s.z * 1.9
 		var c := Color("ffe58a") if i % 8 == 0 else Color.WHITE
-		c.a = 0.3 + 0.7 * absf(sin(t * (0.5 + s.z) + i))
+		c.a = (0.3 + 0.7 * absf(sin(t * (0.5 + s.z) + i))) * show
 		p.oval(s.x * w, -top + s.y * top * deep, r, r, c)
 
 ## One picture, repeated from edge to edge.
@@ -115,7 +290,7 @@ func _slide(p: Pen, tex: Texture2D, w: float, y: float, h: float, shift: float, 
 	var px := size.x / w
 	var x0 := fposmod(shift - focus / k, w)
 	p.ci.draw_set_transform_matrix(p.m)
-	p.ci.draw_texture_rect_region(tex, Rect2(0.0, y * k, view_w, h * k), Rect2(x0 * px, 1.0, view_w / k * px, size.y - 2.0))
+	p.ci.draw_texture_rect_region(tex, Rect2(0.0, y * k, view_w, h * k), Rect2(x0 * px, 1.0, view_w / k * px, size.y - 2.0), p._tint(Color.WHITE))
 
 func _floor(p: Pen, w: float, depth: float, focus: float, cam: float, t: float) -> void:
 	match id:
@@ -151,7 +326,9 @@ func _floor(p: Pen, w: float, depth: float, focus: float, cam: float, t: float) 
 				var x := fposmod(i * 197.0 - cam * (1.0 + y * 0.004) + sin(t * 0.8 + i) * 18.0, span) - 130.0
 				p.oval(x, y, (40.0 + (i * 31) % 70) * (1.0 + y * 0.003), 2.6 + y * 0.012, Color("c4f06a80") if i % 3 else Color("e6ffb080"))
 			var far := w + 900.0
+			p.tone = ground.lerp(Color.WHITE, 0.6)
 			p.img_at(Art.things, "duck", fposmod(420.0 - cam * 1.35, far) - 200.0, 172.0 + sin(t * 1.6) * 5.0, 1.0, sin(t * 1.3) * 0.08)
+			p.tone = ground
 			_lying(p, w, depth, focus, cam, t)
 			_slide(p, _extra.ledge, 1080.0, 0.0, 100.0, cam, w, focus)
 			p.fade_rect(0.0, 60.0, w, depth, Color(0.024, 0.063, 0.118, 0.0), Color(0.024, 0.063, 0.118, 0.6))
@@ -172,6 +349,7 @@ func _pace(y: float) -> float:
 
 func _lying(p: Pen, w: float, depth: float, focus: float, cam: float, t: float) -> void:
 	var lanes: Array = LYING[id]
+	p.tone = ground.lerp(Color.WHITE, 0.3)
 	for i in lanes.size():
 		var y: float = lanes[i][0]
 		var every: float = lanes[i][1]
@@ -206,6 +384,7 @@ func _lying(p: Pen, w: float, depth: float, focus: float, cam: float, t: float) 
 			elif what == "pigeon":
 				down += absf(sin(t * 2.2 + n)) * -1.6
 			p.img_at(_decor, what, x, down, size, turn)
+	p.tone = ground
 
 ## A tiled floor in perspective. Every dark tile is a shape with a soft rim, so
 ## its edges are smooth on any phone.
@@ -235,12 +414,17 @@ func _tiles(p: Pen, w: float, depth: float, focus: float, cam: float) -> void:
 		y0 = y1
 		row += 1
 	var n := points.size() / 8
+	if _tile_tone != ground:
+		_tile_tone = ground
+		_tile_index.clear()
+		_tile_colors.clear()
+	var red := Color("ff8468") * Color(ground, 1.0)
 	while _tile_index.size() < n * 30:
 		var o := _tile_colors.size()
 		for j in 4:
-			_tile_colors.append(Color("ff8468"))
+			_tile_colors.append(red)
 		for j in 4:
-			_tile_colors.append(Color("ff846800"))
+			_tile_colors.append(Color(red, 0.0))
 		_tile_index.append_array([o, o + 1, o + 2, o, o + 2, o + 3])
 		for j in 4:
 			var k := (j + 1) % 4
@@ -275,7 +459,18 @@ func _alive(p: Pen, w: float, top: float, cam: float, t: float, zoom: float, foc
 					var q := fposmod(t * 0.55 + i / 4.0, 1.0)
 					p.oval(at.x + 6.0 + q * 16.0 + sin(q * 7.0 + i) * 5.0, at.y - q * 74.0, 5.0 + q * 13.0, 4.0 + q * 11.0, Color(1, 1, 1, 0.5 * sin(q * PI)))
 			for at in _spots(1, 390.0, 130.0, w, cam, t, zoom, focus):
-				p.img_at(Art.bits, "glow", at.x, at.y, 1.25, 0.0, Color(1.0, 0.72, 0.3, 0.16 + 0.07 * sin(t * 7.0) + 0.04 * sin(t * 17.0)))
+				p.tone = Color.WHITE
+				p.img_at(Art.bits, "glow", at.x, at.y, 1.25 + 0.9 * late, 0.0, Color(1.0, 0.72 - 0.1 * late, 0.3, 0.16 + 0.26 * late + 0.07 * sin(t * 7.0) + 0.04 * sin(t * 17.0)))
+				p.tone = tone
+			if late > 0.0:
+				# the moon looks in
+				p.tone = Color.WHITE
+				for at in _spots(0, 170.0, 598.0, w, cam, t, zoom, focus):
+					p.oval(at.x, at.y, 17.0, 17.0, Color(1.0, 0.97, 0.84, 0.3 * late))
+					p.oval(at.x, at.y, 12.0, 12.0, Color(1.0, 0.97, 0.84, late))
+					for q: Vector2 in [Vector2(62.0, -22.0), Vector2(82.0, 18.0), Vector2(-34.0, 86.0), Vector2(20.0, 74.0), Vector2(92.0, 92.0), Vector2(-14.0, 40.0)]:
+						p.oval(at.x + q.x, at.y + q.y, 1.6, 1.6, Color(1.0, 1.0, 1.0, late * (0.5 + 0.5 * sin(t * 1.7 + q.x))))
+				p.tone = tone
 			# somebody is after the bread up there as well
 			var run := fposmod(t * 74.0 + 260.0, 1900.0)
 			if run < 640.0 and Art.has_sheet("mice/squeak"):
@@ -303,6 +498,8 @@ func _alive(p: Pen, w: float, top: float, cam: float, t: float, zoom: float, foc
 				var q := fposmod(t * (0.09 + (i % 3) * 0.025) + i * 0.37, 1.0)
 				var x := fposmod(i * 131.0 - t * 34.0 - cam * 0.85, w + 60.0) - 30.0
 				p.img_at(Art.bits, "leaf", x + sin(t * 1.4 + i) * 14.0, -330.0 + q * 318.0, 0.36, t * (0.9 + i * 0.2) + i, Color(1.0, 0.72 + (i % 2) * 0.24, 0.82, 0.9 * minf(1.0, (1.0 - q) * 5.0)))
+			if late > 0.3:
+				_fireflies(p, w, cam, t, late)
 		"roofs":
 			for at in _spots(2, 233.0, 284.0, w, cam, t, zoom, focus):
 				# somebody has the fire on
@@ -317,13 +514,8 @@ func _alive(p: Pen, w: float, top: float, cam: float, t: float, zoom: float, foc
 				var c := Color(0.09, 0.05, 0.22, 0.85)
 				p.stroke(PackedVector2Array([Vector2(x - 13.0, y - f), Vector2(x - 6.0, y - 3.0 + f * 0.3), Vector2(x, y + 1.0), Vector2(x + 6.0, y - 3.0 + f * 0.3), Vector2(x + 13.0, y - f)]), 3.6, c)
 				p.oval(x, y, 4.0, 4.6, c)
-			# fireflies
-			for i in 8:
-				var x := fposmod(i * 83.0 + sin(t * 0.7 + i) * 26.0 - cam * 0.8, w + 40.0) - 20.0
-				var y := -44.0 - (i * 47) % 170 + sin(t * 1.1 + i * 2.2) * 16.0
-				var a := 0.5 + 0.5 * sin(t * 2.6 + i * 1.9)
-				p.img_at(Art.bits, "glow", x, y, 0.2, 0.0, Color(1.0, 0.9, 0.45, 0.55 * a))
-				p.oval(x, y, 1.9, 1.9, Color(1.0, 0.96, 0.7, a))
+			if weather == "":
+				_fireflies(p, w, cam, t, 1.0)
 		"sewer":
 			for i in 5:
 				var q := fposmod(t * 0.55 + i * 0.23, 1.0)
@@ -353,6 +545,16 @@ func _alive(p: Pen, w: float, top: float, cam: float, t: float, zoom: float, foc
 			if ux < w + 80.0:
 				p.img_at(Art.things, "prop_ufo_0", ux, -top * 0.5 + sin(t * 1.4) * 12.0, 0.6, sin(t * 1.1) * 0.12, Color(0.8, 0.8, 1.0))
 			_motes(p, w, top, cam, t, Color(1.0, 0.94, 0.7, 0.75), 10, -7.0)
+
+func _fireflies(p: Pen, w: float, cam: float, t: float, show: float) -> void:
+	p.tone = Color.WHITE
+	for i in 8:
+		var x := fposmod(i * 83.0 + sin(t * 0.7 + i) * 26.0 - cam * 0.8, w + 40.0) - 20.0
+		var y := -44.0 - (i * 47) % 170 + sin(t * 1.1 + i * 2.2) * 16.0
+		var a := (0.5 + 0.5 * sin(t * 2.6 + i * 1.9)) * show
+		p.img_at(Art.bits, "glow", x, y, 0.2, 0.0, Color(1.0, 0.9, 0.45, 0.55 * a))
+		p.oval(x, y, 1.9, 1.9, Color(1.0, 0.96, 0.7, a))
+	p.tone = tone
 
 ## Dust in the light.
 func _motes(p: Pen, w: float, _top: float, cam: float, t: float, c: Color, n: int, fall: float) -> void:

@@ -152,6 +152,8 @@ var _world: Node2D
 var _night: ColorRect
 var _front: Node2D
 var _drop: Backdrop
+var hour := 0.0                ## endless: how far the day has come
+var _thunder := -1
 var _pen := Pen.new()
 var _pen2 := Pen.new()
 var _pen3 := Pen.new()
@@ -252,6 +254,26 @@ func stop() -> void:
 
 func _set_world(i: int) -> void:
 	_drop = Backdrop.new(D.WORLDS[i].id)
+	hour = 0.0
+	if g.endless:
+		_drop.shift = g.wave_no * 517.0
+		_glide(0.0)
+	else:
+		# every level starts somewhere else along the way, at an hour of its own
+		_drop.shift = (int(g.level.i) % D.PER) * 733.0
+		_drop.light(g.level.get("mood", ""))
+	_world.modulate = _drop.cast
+
+## Endless: the light changes while the waves go by.
+func _glide(dt: float) -> void:
+	var list: Array = Backdrop.HOURS[_drop.id]
+	var to := (g.wave_no % 10) / 9.0 * (list.size() - 1)
+	if dt > 0.0 and absf(to - hour) < 0.002:
+		return
+	hour = move_toward(hour, to, dt * 0.09) if dt > 0.0 else to
+	var i := mini(int(hour), list.size() - 2)
+	_drop.light(list[i], list[i + 1], hour - i)
+	_world.modulate = _drop.cast
 
 func fit(size: Vector2) -> void:
 	w = size.x
@@ -781,6 +803,15 @@ func update(dt: float, moving: bool) -> void:
 		if fade < 0.55 and _drop.id != D.WORLDS[g.world].id:
 			_set_world(g.world)
 		fade = maxf(0.0, fade - dt * 1.2)
+	if g.endless:
+		_glide(dt)
+	elif _drop.weather == "storm":
+		var f := _drop.bolt(t)
+		_world.modulate = _drop.cast * (1.0 + 0.3 * f)
+		var n := floori(t / Backdrop.BOLT_EVERY)
+		if n != _thunder and _thunder >= 0:
+			Sound.play("rockfall", 0.6, -7.0)
+		_thunder = n
 	var run := clampf((c.ve - 50.0) / 270.0, 0.0, 1.0)
 	if moving and c.ve > 12.0:
 		# a paw on the floor moves back exactly as fast as the floor does
@@ -1177,6 +1208,11 @@ func _paint_bounce(p: Pen, o: Chase.Thing, x: float) -> void:
 
 ## A hole in the floor, the way each world has them.
 func _paint_gap(p: Pen, o: Chase.Thing) -> void:
+	p.tone = _drop.ground
+	_paint_deep(p, o)
+	p.tone = Color.WHITE
+
+func _paint_deep(p: Pen, o: Chase.Thing) -> void:
 	var x0 := _x(o.x - o.w * 0.5)
 	var x1 := _x(o.x + o.w * 0.5)
 	var deep := (vh - gy) / zoom + 20.0
@@ -1217,7 +1253,7 @@ func _paint_gap(p: Pen, o: Chase.Thing) -> void:
 			for x: float in [x0, x1]:
 				var k := -1.0 if x == x0 else 1.0
 				p.ci.draw_set_transform_matrix(p.m)
-				p.ci.draw_colored_polygon(PackedVector2Array([Vector2(x, -2.0), Vector2(x - k * 9.0, 14.0), Vector2(x - k * 2.0, 26.0), Vector2(x - k * 11.0, 42.0), Vector2(x, 60.0)]), Color("5c6a8a"))
+				p.ci.draw_colored_polygon(PackedVector2Array([Vector2(x, -2.0), Vector2(x - k * 9.0, 14.0), Vector2(x - k * 2.0, 26.0), Vector2(x - k * 11.0, 42.0), Vector2(x, 60.0)]), p._tint(Color("5c6a8a")))
 				p.rect(x - 2.0, -2.0, 4.0, 62.0, Color("2c3550"))
 		_:
 			# a crack that goes all the way through the cheese
@@ -1229,7 +1265,7 @@ func _paint_gap(p: Pen, o: Chase.Thing) -> void:
 				for i in 7:
 					pts.append(Vector2(x - k * (4.0 + 9.0 * ((i * 7 + o.id) % 3)), 16.0 + i * deep / 6.5))
 				pts.append(Vector2(x + k * 3.0, deep))
-				p.ci.draw_colored_polygon(pts, Color("e09f2c"))
+				p.ci.draw_colored_polygon(pts, p._tint(Color("e09f2c")))
 				p.rect(x - 4.0, -2.0, 8.0, 8.0, Color("fff0a0"))
 
 ## Hangs from a rope that goes up and out of sight, and swings when bumped.
@@ -1634,11 +1670,40 @@ func _paint_bits(p: Pen) -> void:
 				p.img(art, "ring", Color(c, c.a * q))
 				p.pop()
 
+## Rain and snow, in front of everything but the words.
+func _paint_weather(p: Pen) -> void:
+	if _drop.weather in ["rain", "storm"]:
+		var points := PackedVector2Array()
+		var colors := PackedColorArray()
+		var index := PackedInt32Array()
+		var clear := Color(0.85, 0.93, 1.0, 0.0)
+		var wet := Color(0.85, 0.93, 1.0, 0.42)
+		for i in 46:
+			var speed := 900.0 + (i * 53) % 420
+			var y := fposmod(i * 71.0 + t * speed, vh + 90.0) - 60.0
+			var x := fposmod(i * 113.0 - t * speed * 0.2 - cam * 0.8 * zoom, w + 80.0) - 40.0
+			var long := 26.0 + (i * 17) % 24
+			var fat_ := 0.7 + (i % 3) * 0.35
+			var a := i * 4
+			points.append_array(PackedVector2Array([Vector2(x - fat_, y), Vector2(x + fat_, y), Vector2(x + fat_ - long * 0.2, y + long), Vector2(x - fat_ - long * 0.2, y + long)]))
+			colors.append_array(PackedColorArray([clear, clear, wet, wet]))
+			index.append_array(PackedInt32Array([a, a + 1, a + 2, a, a + 2, a + 3]))
+		p.ci.draw_set_transform_matrix(p.m)
+		RenderingServer.canvas_item_add_triangle_array(p.ci.get_canvas_item(), index, points, colors)
+	elif _drop.weather == "snow":
+		for i in 44:
+			var near := (i * 37 % 10) / 10.0
+			var y := fposmod(i * 83.0 + t * (46.0 + 62.0 * near), vh + 20.0) - 10.0
+			var x := fposmod(i * 127.0 + sin(t * 0.9 + i * 1.7) * 20.0 - t * 16.0 - cam * (0.4 + 0.6 * near) * zoom, w + 20.0) - 10.0
+			var r := 1.5 + 2.4 * near
+			p.oval(x, y, r, r, Color(1.0, 1.0, 1.0, 0.55 + 0.4 * near))
+
 func _paint_front(ci: CanvasItem) -> void:
 	if g == null:
 		return
 	var p := _pen3
 	p.begin(ci)
+	_paint_weather(p)
 	var c := g.cat
 	var fast := g.zooming() or c.boost > 0.0
 	if fast or c.ve > 330.0:

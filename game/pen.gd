@@ -7,6 +7,7 @@ const INK := Color("2a1a3e")
 var ci: CanvasItem
 var m := Transform2D.IDENTITY
 var alpha := 1.0
+var tone := Color.WHITE       ## goes over every colour: the light of the hour
 var _stack: Array[Transform2D] = []
 
 
@@ -14,6 +15,7 @@ func begin(item: CanvasItem, base := Transform2D.IDENTITY) -> void:
 	ci = item
 	m = base
 	alpha = 1.0
+	tone = Color.WHITE
 	_stack.clear()
 
 func push() -> void:
@@ -32,7 +34,7 @@ func size(x: float, y: float) -> void:
 	m = m.scaled_local(Vector2(x, y))
 
 func _tint(c: Color) -> Color:
-	return Color(c.r, c.g, c.b, c.a * alpha)
+	return Color(c.r * tone.r, c.g * tone.g, c.b * tone.b, c.a * alpha)
 
 ## One sprite, at the current position.
 func img(s: Art.Sheet, id: String, tint := Color.WHITE) -> void:
