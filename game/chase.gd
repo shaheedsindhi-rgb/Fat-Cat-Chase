@@ -60,6 +60,7 @@ class Mouse:
 	var hp0 := 1
 	var base := 0.0
 	var hole := 0.0
+	var spare := 0.0               ## how much of the way there is a present
 	var val := 0.0
 	var fat := 0.0
 	var entry: Dictionary = {}
@@ -162,6 +163,7 @@ var score := 0
 var combo := 1                ## the multiplier: up with every catch, down when things go wrong
 var best_combo := 1
 var double_t := 0.0           ## seconds left of a x2 coin
+var crowd := 1                 ## how many run in this wave
 var hurry := 0.0              ## how much faster the mice run because you are so quick
 var treats := 0
 var caught := 0
@@ -266,8 +268,10 @@ func _set_combo(n: int) -> void:
 
 ## Takes half hearts away. Returns false if that was the last of them.
 func _ouch(halves: int, why: String) -> bool:
-	if stats.rush:
-		return true                          # nothing to lose in a treat rush
+	if phase == "lost":
+		return false
+	if stats.rush or phase == "won":
+		return true                          # nothing to lose in a treat rush, or after the last mouse
 	health = maxi(0, health - halves)
 	if health > 0:
 		return true
@@ -563,10 +567,14 @@ func _spawn(code: String, order: int, entry: Dictionary) -> Mouse:
 		m.hp = roundi(m.hp * (0.8 + wave_no / 60.0))
 	m.hp0 = m.hp
 	m.base = speed_now() * float(def.spd) * float(tr.get("spd", 1.0))
-	var time: float = 14.5 - 0.13 * depth + float(def.extra) + (m.hp - int(def.hp)) * (6.0 if m.boss else 4.0) + order * 3.0
+	var time: float = 14.5 - 0.16 * depth + float(def.extra) + (m.hp - int(def.hp)) * (6.0 if m.boss else 4.0) + order * 3.0
+	if not endless and not m.boss:
+		# some levels are hard enough as they are: a later hole, and nobody runs
+		# any faster because of it
+		m.spare = m.base * float(level.more)
 	m.x = cat.x + front() + (330.0 if m.boss else view + 40.0) + order * 180.0
 	m.x0 = m.x
-	m.hole = m.x + m.base * time
+	m.hole = m.x + m.base * time + m.spare
 	m.v = cat.ve * 0.6
 	m.val = float(def.val) * float(tr.get("val", 1.0))
 	m.fat = float(def.fat) * (0.6 if tr.has("scale") else 1.0)
@@ -598,6 +606,7 @@ func _next_wave() -> void:
 		for e in roster:
 			if e.wave == wave_no and e.status == "waiting":
 				entries.append(e)
+	crowd = maxi(1, list.size())
 	for i in list.size():
 		_spawn(list[i], i, entries[i])
 	if gold_next:
@@ -964,7 +973,7 @@ func _step_rocks() -> void:
 	rock_t -= dt
 	if rock_t > 0.0:
 		return
-	rock_t = rng.randf_range(2.3, 3.6) * (1.0 if stats.rocks else 1.8)
+	rock_t = rng.randf_range(3.2, 5.0) * (1.0 if stats.rocks else 1.8)
 	for m in mice:
 		if m.boss and not m.dead:
 			return
@@ -1248,9 +1257,10 @@ func _catch(m: Mouse) -> void:
 	var bonus := 1.0 + 0.1 * (combo - 1)
 	var got := maxi(1, roundi(m.val * mult() * stats.treat * stats.reward * bonus * (1.5 if air else 1.0)))
 	treats += got
-	var used := (m.born * m.base) / maxf(1.0, m.hole - m.x0)
+	var used := (m.born * m.base) / maxf(1.0, m.hole - m.spare - m.x0)
 	var quick := used < QUICK and not m.boss and m.type != "gold"
-	hurry = clampf(hurry + (0.6 - used) * 0.48, -0.06, 1.3)
+	# a bunch caught quickly counts for less than all of its mice one by one
+	hurry = clampf(hurry + (0.62 - used) * 0.62 / (sqrt(crowd) if used < 0.62 else 1.0), -0.06, 1.4)
 	var points := gain(m.val * 10.0 * (1.5 if air else 1.0) * (1.25 if quick else 1.0))
 	_set_combo(combo + (2 if air else 1))
 	if m.entry.is_empty() or not m.entry.bonus:
@@ -1369,7 +1379,7 @@ func _knock(p: Thing) -> void:
 		say("sweep", {"p": p, "got": gain(70.0)})
 
 func _bonk(kind: String, what: Thing) -> bool:
-	if unstoppable() or cat.inv > 0.0:
+	if unstoppable() or cat.inv > 0.0 or phase == "won" or phase == "lost":
 		return false
 	if shield:
 		shield = false

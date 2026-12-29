@@ -257,7 +257,7 @@ func extras() -> void:
 	for tier in 4:
 		var r := {"cleared": tier >= 2, "stars": maxi(0, tier), "tier": tier, "reward": tier * 40, "treats": tier * 31, "caught": tier * 2, "total": 7,
 			"escaped": 1, "fat": 0.2 + tier * 0.6, "tally": {}, "waves": 3, "streak": 2, "air": 0, "bonks": 0, "taps": 9, "fat_max": 1.0,
-			"level": 4 if tier == 3 else 5, "endless": false, "boss": tier == 3, "first": true, "best": false, "bonus": 0.4 if tier == 2 else 0.0, "opened": ["dark"] if tier == 2 else [], "feast": tier == 3}
+			"level": D.boss_of(0) if tier == 3 else 5, "endless": false, "score": 1200 + tier * 2400, "was": 900, "combo": 3 + tier, "smooth": 4, "boss": tier == 3, "first": true, "best": false, "bonus": 0.4 if tier == 2 else 0.0, "opened": ["dark"] if tier == 2 else [], "feast": tier == 3}
 		if tier == 3:
 			r.loot = "pothelm"
 		Save.fat = r.fat

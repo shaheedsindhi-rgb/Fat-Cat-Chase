@@ -18,6 +18,7 @@ func play(level: int, stats: D.Stats, toy: String, lv: int, seed_: int, rate: fl
 	var t := 0.0
 	var bad := ""
 	var why := ""
+	var ends := 0
 	while g.phase != "done" and t < longest:
 		if g.phase == "snack":
 			g.choose_snack(g.offered[b.rng.randi() % g.offered.size()])
@@ -37,6 +38,11 @@ func play(level: int, stats: D.Stats, toy: String, lv: int, seed_: int, rate: fl
 				b.hit_by[k] = b.hit_by.get(k, 0) + 1
 			elif e.type == "lost":
 				why = e.why
+			if e.type == "lost" or e.type == "won":
+				ends += 1
+		if ends > 1:
+			bad = "a chase that was over ended again"
+			break
 		g.events.clear()
 		t += dt
 		if not (is_finite(g.cat.x) and is_finite(g.cat.v) and is_finite(g.cat.h)):
@@ -138,6 +144,29 @@ func table() -> void:
 			secs += "%4d" % int(time / 16.0)
 			all += time / 16.0
 		print("%s, %.1f taps a second\n  cleared %%  %s\n  stars      %s\n  of par     %s\n  bumps      %s\n  seconds    %s   together %d min\n  lost to %s, bumped by %s" % [who[0], who[1], clear, stars, share, hits, secs, int(all / 60.0), lost, hit_by])
+
+## Why do people lose here? why <level> <level> ...
+func why() -> void:
+	for a in OS.get_cmdline_user_args().slice(1):
+		var lv := int(a)
+		var fit := _outfit(lv)
+		print("%s %s" % [D.level(lv).id, D.level(lv).name])
+		for who: Array in PEOPLE:
+			var won := 0
+			var lost := {}
+			var hits := {}
+			var gone := {}
+			for s in 24:
+				var o := play(lv, D.make_stats(fit[0], fit[1], []), fit[2], fit[3], s * 31 + lv, who[1], who[2])
+				won += 1 if o.r.cleared else 0
+				if o.why != "":
+					lost[o.why] = lost.get(o.why, 0) + 1
+				for k: String in o.hits:
+					hits[k] = hits.get(k, 0) + o.hits[k]
+				for e in o.g.roster:
+					if e.status == "gone":
+						gone[e.type] = gone.get(e.type, 0) + 1
+			print("  %-10s %3d%%  lost %s  bumps %s  got away %s" % [who[0], won * 100 / 24, lost, hits, gone])
 
 func campaign() -> void:
 	var args := OS.get_cmdline_user_args()
