@@ -400,11 +400,11 @@ static func draw_run(p: Pen, o: Look) -> void:
 	var at := b.at(-0.93, -0.3)
 	var tail := PackedVector2Array([b.at(-0.72, -0.2), at])
 	var wag := o.wag if is_finite(o.wag) else o.t * lerpf(2.4, 13.0, run)
-	var curl := lerpf(0.18, 0.026, clampf(run * 2.5, 0.0, 1.0))
-	var swing := lerpf(0.13, 0.22, run)
-	for i in 7:
-		a += curl + sin(wag - i * 0.8) * swing
-		at += Vector2(cos(a), sin(a)) * (7.5 + f)
+	var curl := lerpf(0.14, 0.02, clampf(run * 2.5, 0.0, 1.0))
+	var swing := lerpf(0.1, 0.17, run)
+	for i in 9:
+		a += curl + sin(wag - i * 0.62) * swing
+		at += Vector2(cos(a), sin(a)) * (5.8 + f)
 		tail.append(at)
 	_tail(p, s, pile, tail, 5.2 + (4.0 if scared else 0.0), ink)
 
@@ -501,7 +501,7 @@ static func _tail(p: Pen, s: Art.Sheet, pile: Pen.Tubes, pts: PackedVector2Array
 	var end := pts.slice(n - 3)
 	match pattern:
 		"tabby":
-			for i in [2, 5]:
+			for i in [3, 6]:
 				pile.tube(pts.slice(i, i + 2), r, r, r, Color(s.info.mark))
 			pile.tube(end, r, r, tip, Color(s.info.belly))
 		"tux":
@@ -530,7 +530,7 @@ static func _leg(b: Pen.Tubes, hip: Vector2, foot: Vector3, front: bool, w: floa
 	var out := sqrt(maxf(0.0, bone * bone - d * d * 0.25))
 	var side := Vector2(-line.y, line.x) / d
 	var knee := hip + line * 0.5 + side * minf(out, 13.0) * (1.0 if front else -1.0)
-	var pts := Pen.over(hip, knee, ankle, 5)
+	var pts := Pen.over(hip, knee, ankle, 9 if near else 6)
 	var paw := at + Vector2(3.0, -w * 0.72).rotated(foot.z * 0.8)
 	var turn := foot.z * 0.8
 	if ink.a > 0.0:
@@ -544,7 +544,7 @@ static func _leg(b: Pen.Tubes, hip: Vector2, foot: Vector3, front: bool, w: floa
 	for x: float in [0.62, 0.05]:
 		b.tube(PackedVector2Array([paw + Vector2(w * x, w * 0.1).rotated(turn), paw + Vector2(w * x, w * 0.62).rotated(turn)]), 0.65, 0.65, 0.65, toe)
 	b.blob(hip + Vector2(0.0, -w * 0.3), w * (1.5 if front else 1.85), w * (1.4 if front else 1.7), 0.0, color)    # blends the leg into the body
-	b.tube(PackedVector2Array([pts[2] + Vector2(-w * 0.35, 0.0), pts[3] + Vector2(-w * 0.32, w * 0.4)]), 1.0, 1.2, 0.8, Color(light, 0.55))
+	b.tube(PackedVector2Array([pts[4] + Vector2(-w * 0.35, 0.0), pts[6] + Vector2(-w * 0.32, w * 0.2)]), 1.0, 1.2, 0.8, Color(light, 0.55))
 
 
 # ---------------- sitting ----------------

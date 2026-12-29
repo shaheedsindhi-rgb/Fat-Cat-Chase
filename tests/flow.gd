@@ -134,7 +134,7 @@ func campaign() -> void:
 	var pages := 0
 	for page_: Array in app.stack[-1]._pages:
 		pages += page_.size()
-	check(pages == 38, "%d pictures in the whole story" % pages)
+	check(pages == 49, "%d pictures in the whole story" % pages)
 	await read_story()
 	await wait(0.4)
 	check(app.top() == "map", "after the story comes " + app.top())

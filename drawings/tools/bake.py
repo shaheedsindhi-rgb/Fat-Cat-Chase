@@ -8,9 +8,33 @@ src = '\n'.join((root/'src'/f).read_text() for f in ['01-core.js','02-data.js','
 page_html = '<!DOCTYPE html><html><body><script>'+src+'</script><script>'+(root/'tools'/'bake.js').read_text()+'\nwindow.BAKE=BAKE;window.META={FUR:Object.keys(FUR),MICE:[...DEX_ORDER,"decoy","guard"],WORLDS:Object.keys(PLACES)};</script></body></html>'
 (root/'tools'/'_bake.html').write_text(page_html)
 total = 0
+def bleed(data, frames):
+    """Small copies of a sprite are mixed from its neighbours, the see-through ones too.
+    Those are black by nature, which gives soft brushes a dark rim. This gives them the
+    colour of what they are next to."""
+    import io
+    import numpy as np
+    from PIL import Image
+    from scipy import ndimage
+    a = np.array(Image.open(io.BytesIO(data)).convert('RGBA'))
+    solid = a[..., 3] > 24
+    near = ndimage.distance_transform_edt(~solid, return_distances=False, return_indices=True)
+    a[..., :3] = a[near[0], near[1], :3]
+    for f in frames.values():
+        x, y, w, h = f[:4]
+        part = a[max(0, y - 3):y + h + 3, max(0, x - 3):x + w + 3]
+        full = part[part[..., 3] > 200][:, :3]
+        if len(full) and full.min() >= 250:
+            part[..., :3] = 255              # a brush: white all over
+    out_ = io.BytesIO()
+    Image.fromarray(a).save(out_, 'PNG', optimize=True)
+    return out_.getvalue()
+
 def save(r):
     global total
-    p = out/(r['name']+'.png'); p.parent.mkdir(parents=True, exist_ok=True); data = base64.b64decode(r['png']); p.write_bytes(data); total += len(data)
+    p = out/(r['name']+'.png'); p.parent.mkdir(parents=True, exist_ok=True); data = base64.b64decode(r['png'])
+    if r['name'] == 'bits' or r['name'].startswith('decor/'): data = bleed(data, r['meta']['frames'])
+    p.write_bytes(data); total += len(data)
     if r.get('meta'): p.with_suffix('.json').write_text(json.dumps(r['meta'], separators=(',',':')))
     if r.get('warn'): print('   touches the edge:', r['name'], r['warn'][:8])
     print(f"{r['name']:<24}{r['size'][0]:>5}x{r['size'][1]:<5}{len(data)//1024:>5} KB")

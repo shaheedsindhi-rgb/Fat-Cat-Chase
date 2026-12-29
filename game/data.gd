@@ -122,10 +122,10 @@ const TWISTS := {
 	"fence": {"name": "Planks to climb", "text": "The clever mice take the high road.", "icon": "shelf"},
 	"breeze": {"name": "Strong breeze", "text": "Everything floats, and so do you.", "icon": "floaty", "mod": "floaty"},
 	"pond": {"name": "Mind the water", "text": "Cats don't swim. Jump over the ponds.", "icon": "gap"},
-	"stampede": {"name": "Stampede", "text": "They come in bunches. Quick, before they scatter!", "icon": "crowd"},
-	"gaps": {"name": "Mind the gap", "text": "It's a long way down. Jump from roof to roof.", "icon": "gap"},
+	"stampede": {"name": "Here they all come", "text": "They run in bunches. Quick, before they scatter!", "icon": "crowd"},
+	"gaps": {"name": "From roof to roof", "text": "It's a long way down. Jump before the edge.", "icon": "gap"},
 	"moon": {"name": "Wild night", "text": "Zoomies come twice as fast under a full moon.", "icon": "catnip"},
-	"escape": {"name": "Up the fire escape", "text": "Balconies to climb and awnings to bounce on.", "icon": "shelf"},
+	"escape": {"name": "Balconies to climb", "text": "And awnings to bounce on.", "icon": "shelf"},
 	"laundry": {"name": "Stay low", "text": "Somebody's shirts hang low over the roofs.", "icon": "clutter"},
 	"dark": {"name": "Lights out", "text": "You only see what your torch sees.", "icon": "dark", "mod": "dark"},
 	"slime": {"name": "Slime everywhere", "text": "It doesn't hurt. It does slow you down.", "icon": "sticky"},
@@ -134,7 +134,7 @@ const TWISTS := {
 	"giants": {"name": "Giant mice", "text": "They have been drinking the slime. One more bite each.", "icon": "giant"},
 	"craters": {"name": "Full of holes", "text": "Craters all over, and they are slippery.", "icon": "clutter"},
 	"islands": {"name": "Floating cheese", "text": "Jump, and jump again in the air.", "icon": "shelf"},
-	"rocks": {"name": "Falling rocks", "text": "Watch the shadows on the ground.", "icon": "rock"},
+	"rocks": {"name": "Heads up", "text": "Rocks fall from the sky. Watch the shadows on the ground.", "icon": "rock"},
 }
 ## The owner's reward: the more rats you bring home, the better it gets.
 const REWARDS := [

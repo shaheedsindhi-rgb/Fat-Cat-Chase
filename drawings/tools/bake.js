@@ -193,9 +193,9 @@ const BAKE = {
   /* wide strips for each world, tiling left to right */
   async world(id) {
     const out = [], art = PLACES[id]; let i = 0;
-    for (const l of art.layers) { const q = i === art.layers.length - 1 ? 2 : i === 0 ? 1.15 : 1.5, w = l.w, h = l.h; out.push({ ...await picture(`worlds/${id}_${i}`, w, h, q, c => { c.translate(0, h); l.paint(c, w, h, makeRng(9)); }), info: { p: l.p, w, h, drift: l.drift || 0 } }); i++; }
+    for (const l of art.layers) { const q = i === art.layers.length - 1 ? 2 : i === 0 ? (id === 'kitchen' || id === 'sewer' ? 2 : 1.6) : 1.9, w = l.w, h = l.h; out.push({ ...await picture(`worlds/${id}_${i}`, w, h, q, c => { c.translate(0, h); l.paint(c, w, h, makeRng(9)); }), info: { p: l.p, w, h, drift: l.drift || 0 } }); i++; }
     (art.bands || []).forEach((b, j) => { out.push({ band: b, j }); });
-    const done = []; for (const o of out) { if (!o.band) { done.push(o); continue; } const b = o.band; done.push({ ...await picture(`worlds/${id}_floor${o.j}`, b.w, b.h + 14, 1.6, c => { c.translate(0, 14); b.paint(c, b.w, b.h, makeRng(9)); }), info: { p: b.p, w: b.w, h: b.h + 14, y: b.y - 14, band: true } }); }
+    const done = []; for (const o of out) { if (!o.band) { done.push(o); continue; } const b = o.band; done.push({ ...await picture(`worlds/${id}_floor${o.j}`, b.w, b.h + 14, 2.1, c => { c.translate(0, 14); b.paint(c, b.w, b.h, makeRng(9)); }), info: { p: b.p, w: b.w, h: b.h + 14, y: b.y - 14, band: true } }); }
     return done;
   },
   async floors() {

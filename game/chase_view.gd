@@ -321,10 +321,21 @@ func burst(kind: String, x: float, h: float, n: int, speed: float, size: float, 
 func say(text: String, x: float, h: float, size: float, color := Color.WHITE, ttl := 0.95) -> void:
 	if words.size() > 6:
 		words.pop_front()
-	# whoever is in the way moves up
+	# whoever is in the way moves up, and whoever is in the way of that one too
+	var near: Array[Word] = []
 	for w_ in words:
-		if not w_.fixed and w_.t < w_.ttl - 0.12 and absf(w_.x - x) < 140.0 and absf(w_.h + w_.lift - h) < 34.0:
-			w_.lift += size * 0.5 + w_.size * 0.5 + 12.0
+		if not w_.fixed and w_.t < w_.ttl - 0.12 and absf(w_.x - x) < 140.0:
+			near.append(w_)
+	near.sort_custom(func(a_: Word, b_: Word) -> bool: return a_.h + a_.lift < b_.h + b_.lift)
+	var top := h
+	var tall := size
+	for w_ in near:
+		var room := (tall + w_.size) * 0.5 + 9.0
+		var at := w_.h + w_.lift
+		if at > top - room and at < top + room:
+			w_.lift = top + room - w_.h
+			top += room
+			tall = w_.size
 	var o := Word.new()
 	o.text = text
 	o.x = x

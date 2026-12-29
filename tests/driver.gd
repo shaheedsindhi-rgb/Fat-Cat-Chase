@@ -38,7 +38,7 @@ func know(tips: Dictionary) -> void:
 ## Reads the comic like a person would, or skips it.
 func read_story(skip := false) -> int:
 	var taps := 0
-	while app.top() == "story" and taps < 80:
+	while app.top() == "story" and taps < 160:
 		taps += 1
 		var s: Node = app.stack[-1]
 		if skip:
