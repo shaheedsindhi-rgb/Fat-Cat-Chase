@@ -10,7 +10,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await boot(true, false, false)
 	rich(8)
-	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1, "high": 1, "double": 1, "heart": 1, "combo": 1})
+	know({"run": 1, "jump": 1, "toy": 1, "zoom": 1, "book": 1, "high": 1, "double": 1, "bonk": 1, "combo": 1, "coin": 1, "bubble": 1, "knock": 1, "smooth": 1})
 	for id: String in D.DEX:
 		Save.met[id] = 1
 	Save.training = {"paws": 5, "legs": 5, "lungs": 5, "pounce": 3}
@@ -20,6 +20,12 @@ func _ready() -> void:
 	app.start_chase(int(a[0]), [])
 	await wait(0.6)
 	app.g.cat.fat = float(a[3])
+	if OS.has_environment("BOSS"):
+		app.g.wave_no = app.g.waves.size() - 1
+		app.g.combo = 5
+	if OS.has_environment("HP"):
+		var hp := int(OS.get_environment("HP"))
+		get_tree().create_timer(3.0).timeout.connect(func() -> void: app.g.target().hp = hp)
 	var bot := Bot.new()
 	bot.rate = float(a[2])
 	bot.skill = float(a[6]) if a.size() > 6 else 1.0

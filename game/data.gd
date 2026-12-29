@@ -78,15 +78,15 @@ const WORLDS := [
 		{"name": "Up, up and away", "goal": [5700, 9700], "waves": "float|squeak|float|dig|float,dash|snap|boing|float", "obs": 0.75, "snack": 4, "twist": "breeze", "tale": "l7"},
 		{"name": "Duck pond", "goal": [7000, 11000], "waves": "dash|boing|float|dig|squeak,boing|snap|dash,dash|float", "obs": 0.5, "snack": 4, "twist": "pond", "gap": 0.42, "tale": "n12"},
 		{"name": "Food fight", "goal": [6700, 11500], "waves": "sling|boing|sling|float|chunk|sling,dig|dash|sling", "obs": 0.8, "snack": 4, "bounce": 0.1, "tale": "l8"},
-		{"name": "Stampede", "goal": [9000, 15000], "waves": "squeak,squeak,squeak|dash,dash|squeak,squeak,boing|dig,dig|squeak,dash,squeak,dash|boing,boing,boing", "obs": 0.45, "snack": 3, "twist": "stampede", "tale": "n14"},
+		{"name": "Stampede", "goal": [9000, 15000], "waves": "squeak,squeak,squeak|dash,dash|squeak,squeak,boing|dig,dig|squeak,dash,squeak,dash|boing,boing,boing", "obs": 0.34, "snack": 3, "twist": "stampede", "tale": "n14"},
 		{"name": "Baroness Burrow", "goal": [4500, 7100], "waves": "boing|sling|float|dig|baroness", "obs": 0.7, "snack": 4, "boss": true, "tale": "l9"}]},
 	{"id": "roofs", "name": "Moonlit Roofs", "mult": 2.8, "grav": 1.0, "props": ["chimney", "vent", "crate"], "high": "bat", "loot": "headband", "gap": "drop", "knocks": ["bottle", "cactus", "radio"], "levels": [
-		{"name": "Smoke signals", "goal": [7600, 11500], "waves": "ninja|dash|ninja|boing|snap|ninja,squeak|float|sling|ninja", "obs": 0.8, "snack": 5},
+		{"name": "Smoke signals", "goal": [7600, 11500], "waves": "ninja|dash|ninja|boing|snap|ninja,squeak|float|sling|ninja", "obs": 0.7, "snack": 5},
 		{"name": "Mind the gap", "goal": [9000, 14000], "waves": "dash|ninja|boing|float|dash+swift|snap|ninja,squeak|sling|boing", "obs": 0.5, "snack": 5, "twist": "gaps", "gap": 0.44, "tale": "n17"},
 		{"name": "Tin hats", "goal": [9800, 16000], "waves": "tin|ninja|float|tin|dash,dash|sling|tin+swift|chunk|ninja,snap", "obs": 0.9, "snack": 4, "tale": "l11"},
 		{"name": "Full moon", "goal": [13000, 17500], "waves": "dash+swift|float|ninja|gold|sling|boing,boing|tin|dig|snap+swift", "obs": 0.85, "snack": 5, "twist": "moon", "tale": "l12"},
 		{"name": "Fire escape", "goal": [12000, 18000], "waves": "ninja|boing,boing|tin|dash+swift|sling|ninja|gold|float|dash,dash", "obs": 0.5, "snack": 5, "twist": "escape", "shelf": 0.32, "bounce": 0.2, "tale": "n20"},
-		{"name": "Laundry day", "goal": [12000, 23000], "waves": "snap,ninja|tin|float+rich|sling|ninja|dig|chunk+swift|gold|boing,sling|tin", "obs": 0.85, "snack": 5, "twist": "laundry", "tale": "l13"},
+		{"name": "Laundry day", "goal": [12000, 23000], "waves": "snap,ninja|tin|float+rich|sling|ninja|dig|chunk+swift|gold|boing,sling|tin", "obs": 0.72, "snack": 5, "twist": "laundry", "tale": "l13"},
 		{"name": "Moonlight picnic", "goal": [12000, 18000], "waves": "gold,gold|gold|gold,gold|gold|gold,gold,gold|gold,gold", "obs": 0.35, "twist": "rush", "shelf": 0.3, "bounce": 0.18, "gap": 0.1},
 		{"name": "Shadow Squeak", "goal": [4600, 6700], "waves": "ninja|tin|sling|boing+swift|shadow", "obs": 0.6, "snack": 4, "boss": true, "tale": "l14"}]},
 	{"id": "sewer", "name": "Slime Sewers", "mult": 4.4, "grav": 1.0, "props": ["barrel", "pipe", "slime"], "high": "tyre", "loot": "crown", "gap": "slime", "knocks": ["duckling", "boot", "flask"], "levels": [
@@ -103,8 +103,8 @@ const WORLDS := [
 		{"name": "Crater hop", "goal": [12500, 19000], "waves": "tin|boo|float+swift|sling|chunk+tough|ninja|gold|dig|boo,dash|tin+rich", "obs": 0.8, "snack": 5, "twist": "craters", "tale": "l21"},
 		{"name": "Cheese in the sky", "goal": [15000, 23000], "waves": "boing|float|dash+swift|ninja|gold|boing,boing|sling|boo|tin", "obs": 0.5, "snack": 5, "twist": "islands", "shelf": 0.42, "bounce": 0.16, "gap": 0.08, "tale": "n34"},
 		{"name": "The dark side", "goal": [17500, 25500], "waves": "boo,boo|snap+swift|ninja+tough|tin|float,float|dash+tiny|sling+rich|boo|dig,sling|chunk+swift", "obs": 0.78, "snack": 5, "twist": "dark", "tale": "l22"},
-		{"name": "Falling rocks", "goal": [15000, 23000], "waves": "snap|boo|dash+swift|tin|ninja|float,float|dig|sling+rich|boing+swift", "obs": 0.4, "snack": 5, "twist": "rocks", "tale": "n36"},
-		{"name": "Last supper", "goal": [27000, 37000], "waves": "chunk,snap|boing+swift|tin+tough|ninja,boo|gold|dig+swift|sling,float|chunk+rich|dash+swift,squeak+tiny|tin", "obs": 0.9, "snack": 5, "twist": "spill", "tale": "l23"},
+		{"name": "Falling rocks", "goal": [15000, 23000], "waves": "snap|boo|dash+swift|tin|ninja|float,float|dig|sling+rich|boing+swift", "obs": 0.3, "snack": 5, "twist": "rocks", "tale": "n36"},
+		{"name": "Last supper", "goal": [27000, 37000], "waves": "chunk,snap|boing+swift|tin+tough|ninja,boo|gold|dig+swift|sling,float|chunk+rich|dash+swift,squeak+tiny|tin", "obs": 0.8, "snack": 5, "twist": "spill", "tale": "l23"},
 		{"name": "Lift-off", "goal": [25000, 38000], "waves": "gold,gold,gold|gold,gold|gold,gold,gold|gold|gold,gold,gold|gold,gold,gold", "obs": 0.4, "twist": "rush", "shelf": 0.34, "bounce": 0.24, "gap": 0.08},
 		{"name": "Mecha Mouse", "goal": [7100, 9600], "waves": "ninja|tin+swift|sling|boo|mecha", "obs": 0.6, "snack": 4, "boss": true, "tale": "l24"}]},
 ]
@@ -192,12 +192,12 @@ const SNACKS := {
 
 ## Training: buy a level at a time, each costs more than the last.
 const TRAINING := {
-	"paws": {"name": "Strong paws", "max": 20, "base": 16.0, "grow": 1.45, "text": "Each tap pushes harder", "show": "+%d%% per tap", "per": 4},
-	"legs": {"name": "Long legs", "max": 20, "base": 22.0, "grow": 1.45, "text": "Higher top speed", "show": "+%d%% speed", "per": 2},
-	"lungs": {"name": "Big lungs", "max": 15, "base": 30.0, "grow": 1.5, "text": "Keep your speed between taps", "show": "+%d%% stamina", "per": 3},
-	"pounce": {"name": "Long pounce", "max": 10, "base": 45.0, "grow": 1.75, "text": "Catch from further away", "show": "+%d%% reach", "per": 9},
-	"toys": {"name": "Playtime", "max": 10, "base": 50.0, "grow": 1.75, "text": "Toys recharge faster", "show": "+%d%% recharge", "per": 7},
-	"belly": {"name": "Big appetite", "max": 15, "base": 40.0, "grow": 1.55, "text": "More treats from every mouse", "show": "+%d%% treats", "per": 8},
+	"paws": {"name": "Strong paws", "max": 20, "base": 20.0, "grow": 1.45, "text": "Each tap pushes harder", "show": "+%d%% per tap", "per": 4},
+	"legs": {"name": "Long legs", "max": 20, "base": 27.0, "grow": 1.45, "text": "Higher top speed", "show": "+%d%% speed", "per": 2},
+	"lungs": {"name": "Big lungs", "max": 15, "base": 37.0, "grow": 1.5, "text": "Keep your speed between taps", "show": "+%d%% stamina", "per": 3},
+	"pounce": {"name": "Long pounce", "max": 10, "base": 56.0, "grow": 1.75, "text": "Catch from further away", "show": "+%d%% reach", "per": 9},
+	"toys": {"name": "Playtime", "max": 10, "base": 62.0, "grow": 1.75, "text": "Toys recharge faster", "show": "+%d%% recharge", "per": 7},
+	"belly": {"name": "Big appetite", "max": 15, "base": 52.0, "grow": 1.55, "text": "More treats from every mouse", "show": "+%d%% treats", "per": 8},
 }
 
 ## Helpers earn on their own, also while the game is closed, and lend a
@@ -414,10 +414,11 @@ static func level(i: int) -> Dictionary:
 	var boss: bool = raw.get("boss", false)
 	# a little of everything, once you have met it
 	var some := 1.0 if i > 5 and not boss else 0.0
-	return {"i": i, "w": w, "n": n, "id": "%d-%d" % [w + 1, n + 1], "name": raw.name, "waves": waves, "obs": raw.obs,
-		"snack": raw.get("snack", -1), "boss": boss, "spd": 212.0 + 300.0 * (1.0 - pow(1.0 - float(i) / (LEVEL_COUNT - 1), 1.2)), "twist": raw.get("twist", ""),
-		"tricks": clampf((i - 3) / 16.0, 0.0, 1.0), "stars": [0, raw.goal[0], raw.goal[1]], "tale": raw.get("tale", ""),
-		"shelf": raw.get("shelf", 0.08 * some), "bounce": raw.get("bounce", 0.05 * some), "gap": raw.get("gap", 0.06 * some)}
+	return {"i": i, "w": w, "n": n, "id": "%d-%d" % [w + 1, n + 1], "name": raw.name, "waves": waves, "obs": raw.obs * (1.0 + 0.3 * i / (LEVEL_COUNT - 1.0)),
+		"snack": raw.get("snack", -1), "boss": boss, "spd": 212.0 + 390.0 * (1.0 - pow(1.0 - float(i) / (LEVEL_COUNT - 1), 1.2)), "twist": raw.get("twist", ""),
+		"tricks": clampf((i - 3) / 18.0, 0.0, 1.0), "stars": [0, raw.goal[0], raw.goal[1]], "tale": raw.get("tale", ""),
+		"shelf": raw.get("shelf", 0.08 * some), "bounce": raw.get("bounce", 0.05 * some), "gap": raw.get("gap", 0.06 * some),
+		"roller": raw.get("roller", clampf((i - 8) / 28.0, 0.0, 0.42) if not boss else 0.0)}
 
 ## The number of the level where a world's boss waits.
 static func boss_of(w: int) -> int:

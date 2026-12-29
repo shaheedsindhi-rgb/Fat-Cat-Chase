@@ -67,6 +67,10 @@ func sheet(name_: String) -> Sheet:
 	_sheets[name_] = s
 	return s
 
+## Only true if it is here already: nothing in the scenery is worth a wait.
+func has_sheet(name_: String) -> bool:
+	return _sheets.has(name_)
+
 ## Starts reading a sheet in the background, ready for when it's needed.
 func fetch_early(name_: String) -> void:
 	if not _sheets.has(name_):

@@ -143,6 +143,8 @@ var coins: Array[Coin] = []
 var purse := Vector2(380.0, 70.0)  ## where the treats are counted
 var purse_bump := 0.0
 var _zoom := 1.0
+var banner := ""                   ## the boss who is making an entrance
+var banner_t := 0.0
 
 var _stage: Node2D
 var _back: Node2D
@@ -224,6 +226,7 @@ func start(game: Chase, p_look: Dictionary, helpers: Dictionary) -> void:
 	_zoom = 1.0
 	coins.clear()
 	purse_bump = 0.0
+	banner = ""
 	var keep: Array = ["cat/" + String(look.fur)]
 	for e in g.roster:
 		if not keep.has("mice/" + String(e.type)):
@@ -382,6 +385,10 @@ func on(e: Dictionary) -> void:
 				Sound.play("boss")
 				Sound.music("boss")
 				jolt(6.0)
+				for m in g.mice:
+					if m.boss and not m.dead:
+						banner = m.type
+						banner_t = 0.0
 			elif g.endless:
 				Sound.music(D.WORLDS[g.world].id)
 			if g.endless and int(e.n) % 10 == 5:
@@ -548,7 +555,8 @@ func on(e: Dictionary) -> void:
 			say("FAKE!", e.m.x, 116.0, 22.0, Color("cfc7ff"))
 		"groundhit":
 			Sound.play("groundhit")
-			var colors: Dictionary = {"blob": [Color("ffd24a"), Color("eda92c")], "clod": [Color("8a5a3a"), Color("64402a")], "rocket": [Color("ffb02e"), Color("ff5f4c")], "wheel": [Color("ffd24a"), Color("f2b531")], "rock": [Color("8d7fa8"), Color("ff9a2e"), Color("66597f")]}
+			var colors: Dictionary = {"blob": [Color("ffd24a"), Color("eda92c")], "clod": [Color("8a5a3a"), Color("64402a")], "rocket": [Color("ffb02e"), Color("ff5f4c")], "wheel": [Color("ffd24a"), Color("f2b531")], "rock": [Color("8d7fa8"), Color("ff9a2e"), Color("66597f")],
+				"roller": [Color("ffb84a"), Color("ff6a55"), Color("fff3dc")]}
 			burst("blob", e.z.x, maxf(4.0, e.z.h), 6, 160.0, 6.0, colors.get(e.z.kind, [Color("e6e0d0")]))
 			if e.z.kind in ["rocket", "rock"]:
 				jolt(5.0 if e.z.kind == "rocket" else 9.0)
@@ -635,6 +643,7 @@ func on(e: Dictionary) -> void:
 			burst("bubble", c.x + 10.0, c.h + 44.0, 12, 210.0, 9.0, [Color("e9fbff")], 0.0, 0.6)
 			bit("ring", c.x + 6.0, c.h + 40.0, 0.3, 90.0, Color("e9fbff"))
 		"rockfall": Sound.play("rockfall")
+		"rolling": Sound.play("roll", 1.3, -6.0)
 		"zoomies":
 			Sound.play("zoomies")
 			shout("ZOOMIES!", 44.0, Color("ffe14d"), 1.1)
@@ -884,6 +893,13 @@ func update(dt: float, moving: bool) -> void:
 			b.vh *= -0.35
 			b.vx *= 0.6
 	purse_bump = maxf(0.0, purse_bump - dt * 5.0)
+	if banner != "":
+		banner_t += dt
+		if banner_t > 2.1:
+			banner = ""
+	if g.combo >= 8 and moving and c.ve > 160.0 and randf() < dt * (9.0 + g.combo):
+		# too hot to stop
+		bit("ember", c.x - 30.0 + randf() * 50.0, c.h + 14.0 + randf() * 50.0, 0.6, 6.5, Color("ff9a2e"), c.ve * 0.3, 70.0)
 	for i in range(coins.size() - 1, -1, -1):
 		var o := coins[i]
 		o.t += dt
@@ -1306,6 +1322,12 @@ func _paint_hazard(p: Pen, z: Chase.Thing) -> void:
 			p.oval(x, 1.0, 26.0, 3.0, Color(SHADE, 0.25))
 			p.img_at(Art.things, "shock_%d" % clampi(int(z.t * 14.0), 0, 2), x, 0.0, 1.0 + 0.06 * sin(z.t * 30.0))
 		"wheel": p.img_at(Art.things, "wheel", x, -z.r, 1.0, -z.t * 9.0)
+		"roller":
+			# rolls as fast as it goes, with a bounce now and then
+			var up := absf(sin(z.t * 4.2)) * 5.0
+			p.oval(x, 2.0, 17.0, 3.6, Color(SHADE, 0.25))
+			p.img_at(Art.things, "roller_" + z.skin, x, -21.0 - up, 1.05, (z.x - 1000.0) / 21.0)
+			p.img_at(Art.things, "sheen", x, -21.0 - up, 1.05)
 		"rock":
 			# its shadow grows until it lands
 			var q := clampf(1.0 - z.h / 640.0, 0.0, 1.0)
@@ -1394,6 +1416,10 @@ func _paint_cat(p: Pen) -> void:
 			o.gulp = (eaten_t - GULP_AT) / GULP_FOR
 	if g.phase == "ready":
 		o.wiggle = 0.35 + c.wiggle
+	elif g.phase == "won" and c.ground and c.ve < 70.0:
+		o.sy = sy * (0.93 + 0.12 * absf(sin(t * 7.0)))
+		o.sx = 1.0 / sqrt(o.sy)
+		o.tail = 0.3 * sin(t * 7.0)
 	if ko > 0.01:
 		o.run = 0.0
 		o.phase = 0.2 + 0.05 * sin(t * 9.0)      # paws in the air, still twitching
@@ -1433,6 +1459,11 @@ func _paint_cat(p: Pen) -> void:
 		p.move(4.0, -mid)
 		p.turn(TAU * (1.0 - flip * flip * (3.0 - 2.0 * flip)))
 		p.move(-4.0, mid)
+	elif g.phase == "won" and c.ground and c.ve < 70.0:
+		# a little dance
+		var beat := absf(sin(t * 7.0))
+		p.move(0.0, -15.0 * beat)
+		p.turn(0.1 * sin(t * 7.0))
 	elif bump_t < 0.5 and air < 0.5:
 		# over the nose, or up on the tail after a banana
 		var q := sin(PI * minf(1.0, bump_t / 0.5))
@@ -1627,6 +1658,8 @@ func _paint_front(ci: CanvasItem) -> void:
 	for o in coins:
 		if o.t >= 0.0:
 			p.img_at(Art.things, "treat", o.at.x, o.at.y, 0.95 - 0.25 * clampf((o.t - 0.3) / 0.36, 0.0, 1.0), sin(o.turn) * 0.5)
+	if banner != "":
+		_paint_banner(p)
 	_paint_words(p)
 	for s in splats:
 		var a := clampf((1.7 - s.w) / 0.5, 0.0, 1.0)
@@ -1644,6 +1677,34 @@ func _paint_front(ci: CanvasItem) -> void:
 		_paint_pain(ci, minf(0.62, pain * 1.5))
 	if fade > 0.0:
 		p.rect(0.0, 0.0, w, vh, Color(D.INK, 1.0 - absf(fade - 0.5) * 2.0))
+
+## A boss gets his name on a big sash, with his portrait, once.
+func _paint_banner(p: Pen) -> void:
+	var into := 1.0 - pow(1.0 - clampf(banner_t / 0.32, 0.0, 1.0), 3.0)
+	var out := pow(clampf((banner_t - 1.7) / 0.4, 0.0, 1.0), 2.0)
+	var y := ground * 0.4
+	var tall := 104.0
+	var slant := 26.0
+	var x0 := -w * 1.2 * (1.0 - into) + w * 1.3 * out
+	var info := Art.sheet("mice/" + banner).info
+	var color := Color(info.get("base", "8f86a8")).lerp(Color("ff3b30"), 0.35)
+	var ci := p.ci
+	ci.draw_set_transform_matrix(p.m)
+	for band: Array in [[tall * 0.5 + 7.0, Color(D.INK)], [tall * 0.5, color], [tall * 0.5 - 7.0, Color("2a1a3e")]]:
+		var r: float = band[0]
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(x0 - 40.0 + slant * 0.5, y - r), Vector2(x0 + w + 40.0 + slant * 0.5, y - r - 12.0), Vector2(x0 + w + 40.0 - slant * 0.5, y + r - 12.0), Vector2(x0 - 40.0 - slant * 0.5, y + r)]), band[1])
+	# streaks behind the name
+	for i in 7:
+		var q := fposmod(banner_t * (1.3 + i * 0.13) + i * 0.29, 1.0)
+		var at := x0 + w * (1.2 - q * 1.5)
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(at, y - 38.0 + i * 11.0), Vector2(at + 90.0, y - 39.5 + i * 11.0), Vector2(at + 90.0, y - 36.5 + i * 11.0)]), Color(1, 1, 1, 0.16))
+	var name_ := String(D.MICE[banner].name).to_upper()
+	var slide := 1.0 - pow(1.0 - clampf((banner_t - 0.12) / 0.34, 0.0, 1.0), 3.0)
+	var nx := x0 + w * 0.6 + w * (1.0 - slide)
+	var size_ := minf(34.0, (w * 0.62) / maxf(1.0, Pen.word_width(name_, 34.0)) * 34.0)
+	p.word(name_, nx, y + size_ * 0.5 - 6.0, size_, Color.WHITE)
+	var pop := 1.0 + 0.5 * exp(-banner_t * 9.0) + 0.02 * sin(banner_t * 20.0)
+	p.img_at(Art.sheet("icons"), "face_" + banner, x0 + 58.0, y - 2.0, 1.72 * pop, -0.06)
 
 ## Under water: everything a little blue, light moving over it, bubbles.
 func _paint_water(p: Pen) -> void:

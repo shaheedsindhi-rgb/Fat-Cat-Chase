@@ -28,7 +28,7 @@ func play(level: int, stats: D.Stats, toy: String, lv: int, seed_: int, rate: fl
 			g.use_toy()
 		if do.jump:
 			g.jump()
-		if do.slam:
+		if do.get("slam", false):
 			g.slam()
 		g.step(dt)
 		for e: Dictionary in g.events:
@@ -327,14 +327,15 @@ func duels() -> void:
 ## points the second and third star should take (STARS in data.gd).
 func scores() -> void:
 	var all: Array = []
-	for lv in D.LEVEL_COUNT:
+	var args := OS.get_cmdline_user_args()
+	for lv in range(int(args[1]) if args.size() > 1 else 0, int(args[2]) if args.size() > 2 else D.LEVEL_COUNT):
 		var fit := _outfit(lv)
 		var line := "%s par %5d |" % [D.level(lv).id, int(par(D.level(lv).waves))]
 		var mids: Array = []
 		for who: Array in [["average", 5.2, 0.65], ["good", 6.8, 0.85], ["two thumbs", 10.0, 0.8], ["mashes", 9.0, -1.0]]:
 			var got: Array = []
 			var clean := 0
-			for s in 40:
+			for s in 24:
 				var b: Blind = null
 				if who[2] < 0.0:
 					b = Blind.new()
@@ -349,7 +350,7 @@ func scores() -> void:
 				got = [0]
 				n = 1
 			mids.append([got[n / 4], got[n / 2], got[n * 3 / 4]])
-			line += " %s %5d %5d %5d (%d%% without escapes) |" % [who[0], got[n / 4], got[n / 2], got[n * 3 / 4], clean * 100 / 40]
+			line += " %s %5d %5d %5d (%d%% without escapes) |" % [who[0], got[n / 4], got[n / 2], got[n * 3 / 4], clean * 100 / 24]
 		print(line)
 		all.append(mids)
 	print("MIDS ", JSON.stringify(all))

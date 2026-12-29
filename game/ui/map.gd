@@ -27,7 +27,7 @@ class Trail extends Control:
 		var step := (size.x - 2.0 * edge) / 3.0
 		var back := i > 3
 		var k := float(7 - i if back else i)
-		return Vector2(edge + k * step, (196.0 if back else 96.0) + (8.0 if i % 2 else -4.0))
+		return Vector2(edge + k * step, (222.0 if back else 126.0) + (7.0 if i % 2 else -5.0))
 
 	func _place() -> void:
 		var curve := Curve2D.new()
@@ -148,7 +148,7 @@ func _band(w: int) -> Control:
 	var s := Kit.style(Kit.INK, 20)
 	s.anti_aliasing = false
 	p.add_theme_stylebox_override("panel", s)
-	p.custom_minimum_size.y = 252.0
+	p.custom_minimum_size.y = 276.0
 	var pic := TextureRect.new()
 	pic.texture = Art.picture("worlds/map_" + world.id)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -179,7 +179,7 @@ func _band(w: int) -> Control:
 		l.label_settings.outline_size = 7
 		l.label_settings.outline_color = Kit.INK
 		over.add_child(l)
-		l.position = Vector2(16.0, 52.0)
+		l.position = Vector2(16.0, 46.0)
 
 	var edge := Panel.new()
 	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -203,7 +203,7 @@ func _band(w: int) -> Control:
 		cat.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cat.pivot_offset = Vector2(23.0, 40.0)
 		trail.add_child(cat)
-		var sit := func() -> void: cat.position = trail.spot(trail.here) + Vector2(-23.0, -66.0)
+		var sit := func() -> void: cat.position = trail.spot(trail.here) + Vector2(-23.0, -72.0 if trail.here == D.PER - 1 else -64.0)
 		trail.resized.connect(sit)
 		sit.call()
 		var tw := cat.create_tween().set_loops()

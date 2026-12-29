@@ -179,6 +179,7 @@ var props: Array[Thing] = []
 var pickups: Array[Thing] = []
 var hazards: Array[Thing] = []
 var ledges: Array[Thing] = []
+var rollers: Array[Thing] = []
 var smooth := 0               ## jumped over this many things in a row without a bump
 var shield := false           ## a bubble that takes one bump
 var rock_t := 3.0             ## seconds to the next falling rock
@@ -562,7 +563,7 @@ func _spawn(code: String, order: int, entry: Dictionary) -> Mouse:
 		m.hp = roundi(m.hp * (0.8 + wave_no / 60.0))
 	m.hp0 = m.hp
 	m.base = speed_now() * float(def.spd) * float(tr.get("spd", 1.0))
-	var time: float = 14.5 - 0.1 * depth + float(def.extra) + (m.hp - int(def.hp)) * (6.0 if m.boss else 4.0) + order * 3.0
+	var time: float = 14.5 - 0.13 * depth + float(def.extra) + (m.hp - int(def.hp)) * (6.0 if m.boss else 4.0) + order * 3.0
 	m.x = cat.x + front() + (330.0 if m.boss else view + 40.0) + order * 180.0
 	m.x0 = m.x
 	m.hole = m.x + m.base * time
@@ -654,6 +655,7 @@ func step(delta: float) -> void:
 		return
 	_step_cat()
 	_lay_track()
+	_step_rollers()
 	_step_rocks()
 	_step_mice()
 	_step_props()
@@ -780,6 +782,7 @@ func _lay_track() -> void:
 					hole = m.hole
 		var dens: float = (minf(1.0, 0.45 + wave_no * 0.03) if endless else float(level.obs)) * stats.obst * (0.55 if boss else 1.0)
 		var tricks: float = minf(1.0, 0.25 + wave_no / 22.0) if endless else float(level.tricks)
+		var roller: float = clampf((wave_no - 12) * 0.02, 0.0, 0.3) if endless else float(level.roller)
 		var pace := maxf(cat.ve, 240.0)
 		var last := x                        # where the last thing of this group stands
 		var special := "" if boss or absf(hole - x) < 1000.0 else _special()
@@ -822,17 +825,34 @@ func _lay_track() -> void:
 				_pickup("treat", x + i * 38.0, 24.0)
 				if stats.spill:
 					_pickup("treat", x + i * 38.0 + 19.0, 54.0)
+		if clear and special == "" and not boss and not stats.rush and rng.randf() < roller * dens:
+			# something round, on its way to you: it starts when you can see it
+			var r := _thing("roller", last + pace * 1.15 + 120.0, 0.0, 20.0)
+			r.skin = D.WORLDS[world].id
+			rollers.append(r)
+			last = r.x
 		var roll := rng.randf()
 		if roll < 0.045:
 			_pickup("catnip", last + 190.0, 60.0)
-		elif roll < 0.045 + (0.02 if health < health_max else 0.0) + (0.04 if health <= 2 else 0.0):
+		elif roll < 0.045 + (0.016 if health < health_max else 0.0) + (0.03 if health <= 2 else 0.0):
 			_pickup("milk", last + 190.0, 60.0)
 		elif roll > 0.955 and (endless or level.i >= 2):
 			_pickup("double", last + 190.0, 96.0)
 		elif roll > 0.925 and not shield and (endless or level.i >= 4):
 			_pickup("bubble", last + 190.0, 78.0)
-		var calm := 720.0 - 300.0 * minf(1.0, dens * 0.8)
-		gen_x = last + maxf(calm * rng.randf_range(0.85, 1.25), pace * lerpf(1.2, 0.9, tricks))
+		var calm := 720.0 - 300.0 * minf(1.0, dens * 0.8) - 100.0 * tricks
+		gen_x = last + maxf(calm * rng.randf_range(0.85, 1.25), pace * lerpf(1.2, 0.95, tricks))
+
+## Sets them rolling when they come into view.
+func _step_rollers() -> void:
+	for i in range(rollers.size() - 1, -1, -1):
+		var r := rollers[i]
+		if r.x - cat.x < view + 170.0:
+			var z := _hazard("roller", r.x, 0.0, 20.0, -110.0 - 60.0 * rng.randf())
+			z.skin = r.skin
+			z.life = 9.0
+			rollers.remove_at(i)
+			say("rolling", {"z": z})
 
 ## Now and then something bigger than an obstacle.
 func _special() -> String:
@@ -944,7 +964,7 @@ func _step_rocks() -> void:
 	rock_t -= dt
 	if rock_t > 0.0:
 		return
-	rock_t = rng.randf_range(1.7, 2.8) * (1.0 if stats.rocks else 1.8)
+	rock_t = rng.randf_range(2.3, 3.6) * (1.0 if stats.rocks else 1.8)
 	for m in mice:
 		if m.boss and not m.dead:
 			return
@@ -1230,7 +1250,7 @@ func _catch(m: Mouse) -> void:
 	treats += got
 	var used := (m.born * m.base) / maxf(1.0, m.hole - m.x0)
 	var quick := used < QUICK and not m.boss and m.type != "gold"
-	hurry = clampf(hurry + (0.6 - used) * 0.3, -0.06, 0.9)
+	hurry = clampf(hurry + (0.6 - used) * 0.48, -0.06, 1.3)
 	var points := gain(m.val * 10.0 * (1.5 if air else 1.0) * (1.25 if quick else 1.0))
 	_set_combo(combo + (2 if air else 1))
 	if m.entry.is_empty() or not m.entry.bonus:
@@ -1506,13 +1526,13 @@ func _step_hazards() -> void:
 			z.dead = true
 			continue
 		var dx := absf(z.x - clampf(z.x, cat.x - 18.0, cat.x + nose - 16.0))
-		if z.kind in ["trap", "shock", "wheel", "guard"]:
+		if z.kind in ["trap", "shock", "wheel", "guard", "roller"]:
 			if dx > z.r * 0.7:
 				continue
 			if z.kind == "guard" and not cat.ground and cat.vh < 0.0 and cat.h < 62.0 and cat.h > 4.0:
 				_stomp_guard(z)
 				continue
-			var tall: float = {"trap": 14.0, "shock": 20.0, "wheel": 36.0, "guard": 34.0}[z.kind]
+			var tall: float = {"trap": 14.0, "shock": 20.0, "wheel": 36.0, "guard": 34.0, "roller": 32.0}[z.kind]
 			if cat.h > tall:
 				continue
 			if unstoppable():
@@ -1609,6 +1629,7 @@ func _flow() -> void:
 				for i in range(list.size() - 1, -1, -1):
 					if list[i].x > cat.x + 500.0:
 						list.remove_at(i)
+			rollers.clear()
 			gen_x = cat.x + 520.0
 		if not endless and wave_no >= waves.size():
 			phase = "won"
