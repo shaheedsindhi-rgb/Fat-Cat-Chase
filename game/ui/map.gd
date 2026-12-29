@@ -73,6 +73,7 @@ var _scroll: ScrollContainer
 var _bands: Array[Control] = []
 
 func build() -> void:
+	Save.tips.erase("more")
 	var col := page("Map")
 	if Story.seen("start"):
 		# above the list, which opens further down later in the game

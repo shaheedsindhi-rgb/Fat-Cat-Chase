@@ -131,6 +131,8 @@ class Tubes:
 	static var v0 := 0.0
 	static var v1 := 0.0
 	static var disc := Rect2()
+	static var _uvs: Dictionary = {}
+	static var _disc_uv := PackedVector2Array()
 
 	func _init() -> void:
 		if ready:
@@ -145,38 +147,75 @@ class Tubes:
 		v0 = bar.position.y / full.y
 		v1 = bar.end.y / full.y
 		disc = Rect2(d.position / full, d.size / full)
+		_disc_uv = PackedVector2Array([disc.position, Vector2(disc.end.x, disc.position.y), disc.end, Vector2(disc.position.x, disc.end.y)])
 
 	## r0 and r1 are the radius at the start and at the end, mid the one halfway.
+	## Runs dozens of times a frame, so it keeps everything local.
 	func tube(points: PackedVector2Array, r0: float, mid: float, r1: float, color: Color, grow := 0.0) -> void:
 		var n := points.size()
 		if n < 2:
 			return
 		var first := at.size()
+		var pa := PackedVector2Array()
+		pa.resize(n * 2)
+		var last := n - 1
+		var prev := points[0]
+		var here := prev
 		for i in n:
-			var q := float(i) / (n - 1)
-			var r := (lerpf(r0, mid, q * 2.0) if q < 0.5 else lerpf(mid, r1, q * 2.0 - 1.0)) + grow
-			var d := points[mini(n - 1, i + 1)] - points[maxi(0, i - 1)]
-			var side := Vector2(-d.y, d.x).normalized() * r * pad
-			at.append(points[i] - side)
-			at.append(points[i] + side)
-			uv.append(Vector2(side_u, v0))
-			uv.append(Vector2(side_u, v1))
-			col.append(color)
-			col.append(color)
-			if i > 0:
-				var a := first + i * 2
-				idx.append_array(PackedInt32Array([a - 2, a - 1, a + 1, a - 2, a + 1, a]))
+			var next := points[i + 1] if i < last else here
+			var q := 2.0 * i / last
+			var r := ((r0 + (mid - r0) * q if q < 1.0 else mid + (r1 - mid) * (q - 1.0)) + grow) * pad
+			var dx := next.x - prev.x
+			var dy := next.y - prev.y
+			var l := sqrt(dx * dx + dy * dy)
+			if l > 0.0001:
+				r /= l
+			var side := Vector2(-dy * r, dx * r)
+			pa[i * 2] = here - side
+			pa[i * 2 + 1] = here + side
+			prev = here
+			here = next
+		at.append_array(pa)
+		var ca := PackedColorArray()
+		ca.resize(n * 2)
+		ca.fill(color)
+		col.append_array(ca)
+		if not _uvs.has(n):
+			var u := PackedVector2Array()
+			for i in n:
+				u.append(Vector2(side_u, v0))
+				u.append(Vector2(side_u, v1))
+			_uvs[n] = u
+		uv.append_array(_uvs[n])
+		var ia := PackedInt32Array()
+		ia.resize(last * 6)
+		var k := 0
+		var o := first
+		for i in last:
+			ia[k] = o
+			ia[k + 1] = o + 1
+			ia[k + 2] = o + 3
+			ia[k + 3] = o
+			ia[k + 4] = o + 3
+			ia[k + 5] = o + 2
+			k += 6
+			o += 2
+		idx.append_array(ia)
 		blob(points[0], r0 + grow, r0 + grow, 0.0, color)
-		blob(points[n - 1], r1 + grow, r1 + grow, 0.0, color)
+		blob(points[last], r1 + grow, r1 + grow, 0.0, color)
 
 	func blob(c: Vector2, rx: float, ry: float, rot: float, color: Color) -> void:
-		var x := Vector2(cos(rot), sin(rot)) * rx * pad
-		var y := Vector2(-sin(rot), cos(rot)) * ry * pad
+		var x := Vector2(rx * pad, 0.0)
+		var y := Vector2(0.0, ry * pad)
+		if rot != 0.0:
+			var cs := cos(rot)
+			var sn := sin(rot)
+			x = Vector2(cs * x.x, sn * x.x)
+			y = Vector2(-sn * y.y, cs * y.y)
 		var a := at.size()
 		at.append_array(PackedVector2Array([c - x - y, c + x - y, c + x + y, c - x + y]))
-		uv.append_array(PackedVector2Array([disc.position, Vector2(disc.end.x, disc.position.y), disc.end, Vector2(disc.position.x, disc.end.y)]))
-		for i in 4:
-			col.append(color)
+		uv.append_array(_disc_uv)
+		col.append_array(PackedColorArray([color, color, color, color]))
 		idx.append_array(PackedInt32Array([a, a + 1, a + 2, a, a + 2, a + 3]))
 
 ## Draws what is in the pile, at the pen, and empties it.
@@ -196,19 +235,27 @@ func pour(b: Tubes) -> void:
 ## A sprite on a grid of points that somebody has pulled out of shape.
 ## points = (nx + 1) * (ny + 1) places for the corners, row by row.
 func bent(s: Art.Sheet, id: String, points: PackedVector2Array, nx: int, ny: int, tint := Color.WHITE) -> void:
-	var src: Rect2 = s.src[id]
-	var full := s.tex.get_size()
-	var uvs := PackedVector2Array()
-	var idx := PackedInt32Array()
-	for j in ny + 1:
-		for i in nx + 1:
-			uvs.append((src.position + Vector2(float(i) / nx, float(j) / ny) * src.size) / full)
-	for j in ny:
-		for i in nx:
-			var a := j * (nx + 1) + i
-			idx.append_array(PackedInt32Array([a, a + 1, a + nx + 2, a, a + nx + 2, a + nx + 1]))
+	var key := nx * 100 + ny
+	if not _grids.has(key):
+		var idx := PackedInt32Array()
+		for j in ny:
+			for i in nx:
+				var a := j * (nx + 1) + i
+				idx.append_array(PackedInt32Array([a, a + 1, a + nx + 2, a, a + nx + 2, a + nx + 1]))
+		_grids[key] = idx
+	var uv_key := "%s_%d" % [id, key]
+	if not s.grids.has(uv_key):
+		var src: Rect2 = s.src[id]
+		var full := s.tex.get_size()
+		var uvs := PackedVector2Array()
+		for j in ny + 1:
+			for i in nx + 1:
+				uvs.append((src.position + Vector2(float(i) / nx, float(j) / ny) * src.size) / full)
+		s.grids[uv_key] = uvs
 	ci.draw_set_transform_matrix(m)
-	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), idx, points, PackedColorArray([_tint(tint)]), uvs, PackedInt32Array(), PackedFloat32Array(), s.tex.get_rid())
+	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), _grids[key], points, PackedColorArray([_tint(tint)]), s.grids[uv_key], PackedInt32Array(), PackedFloat32Array(), s.tex.get_rid())
+
+static var _grids: Dictionary = {}
 
 func limb(points: PackedVector2Array, width: float, color: Color, edge := 2.6) -> void:
 	stroke(points, width + edge * 2.0, INK)

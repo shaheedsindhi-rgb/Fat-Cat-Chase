@@ -274,10 +274,19 @@ func _gift(p: Pen, off: float) -> void:
 		hand = Vector2(-150.0 + fat * 4.0, -tall - 26.0 + sin(t * 9.0) * 5.0)
 	var elbow := Vector2((-46.0 + hand.x) * 0.5 + 6.0, maxf(-118.0, hand.y) * 0.5 - 4.0)
 	var arm := Pen.quad(Vector2(-44.0, -118.0), elbow, hand, 9)
-	p.limb(arm, 27.0, Color("ffcf3f"), 3.0)
-	var fold := PackedVector2Array()
-	for a in arm.slice(1):
-		fold.append(a + Vector2(6.0, 6.0))
-	p.stroke(fold, 4.0, Color("e2a02b"))
+	p.limb(arm, 27.0, Color("ffcb42"), 3.0)
+	# light along the top of the sleeve, shade along the bottom
+	var lit := PackedVector2Array()
+	var dim := PackedVector2Array()
+	var side := 0.0
+	for i in range(1, arm.size()):
+		var along := (arm[i] - arm[i - 1]).normalized()
+		var up := Vector2(along.y, -along.x)
+		if side == 0.0:
+			side = 1.0 if up.dot(Vector2(-0.4, -1.0)) > 0.0 else -1.0
+		lit.append(arm[i] + up * side * 6.4)
+		dim.append(arm[i] - up * side * 7.0)
+	p.stroke(dim, 8.0, Color("eab135"))
+	p.stroke(lit, 4.6, Color("ffe68c"))
 	p.img_at(_bits, "hand_pat" if patting else "hand_hold", hand.x, hand.y)
 	p.pop()

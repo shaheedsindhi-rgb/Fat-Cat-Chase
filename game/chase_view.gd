@@ -1662,11 +1662,17 @@ func _paint_front(ci: CanvasItem) -> void:
 		_paint_banner(p)
 	_paint_words(p)
 	for s in splats:
-		var a := clampf((1.7 - s.w) / 0.5, 0.0, 1.0)
-		var r := s.z * minf(1.0, s.w * 9.0)
+		# hits the glass, hangs there and runs down
+		var a := clampf((1.7 - s.w) / 0.35, 0.0, 1.0)
+		var hit := minf(1.0, s.w * 11.0)
+		var r := s.z * (hit + 0.22 * sin(hit * PI))
 		var at := Vector2(s.x * w, s.y * vh + s.w * s.w * 26.0)
-		p.stroke(PackedVector2Array([at, at + Vector2(0.0, r * (1.0 + s.w))]), r * 0.32, Color(1.0, 0.82, 0.29, a * 0.92))
-		p.img_at(Art.bits, "splat", at.x, at.y, r / 40.0, s.x * 6.0, Color(1, 1, 1, a * 0.95))
+		for i in 3:
+			var run := r * (0.55 + 0.3 * ((i * 2 + 1) % 3)) * (0.5 + s.w * 0.9)
+			var from := at + Vector2((i - 1) * r * 0.52, r * 0.3)
+			p.stroke(PackedVector2Array([from, from + Vector2(0.0, run)]), r * (0.2 - 0.03 * i), Color(0.984, 0.745, 0.2, a))
+			p.oval(from.x, from.y + run, r * 0.125, r * 0.15, Color(0.984, 0.745, 0.2, a))
+		p.img_at(Art.bits, "splat", at.x, at.y, r / 44.0, s.x * 6.0, Color(1, 1, 1, a))
 	for s in pokes:
 		var q := s.z / 0.4
 		p.img_at(Art.bits, "ring", s.x, s.y, (14.0 + 30.0 * q) / 50.0, 0.0, Color(1, 1, 1, 1.0 - q))

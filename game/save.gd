@@ -187,6 +187,11 @@ func _more_levels(raw: Dictionary) -> Dictionary:
 				@warning_ignore("integer_division")
 				new[str((i / 5) * D.PER + MOVED[i / 5][i % 5])] = v
 		raw[part] = new
+	if not _dict(raw.get("stars")).is_empty():
+		# the cat mentions it on the title screen, until the map has been open
+		var tips_ := _dict(raw.get("tips")).duplicate()
+		tips_["more"] = 1
+		raw["tips"] = tips_
 	return raw
 
 func load_file() -> void:

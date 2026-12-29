@@ -52,6 +52,7 @@ var _save_t := 0.0
 var _whole := 0.0
 var _jumps_seen := 0
 var _ducked := 0
+var _pointed: Dictionary = {}  ## first-time hint -> the things it was shown for
 var _pet_note := 0.0
 var _left := false
 var _back_t := 0.0             ## counts down after the back button
@@ -473,6 +474,8 @@ func _feed_events() -> void:
 			"bonk": _once("bonk", "life", "That cost half a heart", "Jump over things in the way. No hearts left means the chase is over.")
 			"double": _once("coin", "trophy", "A x2 coin", "Everything counts double for a while.")
 			"toy": Save.tips["toy"] = 1
+			"bounce": Save.tips["pad"] = 1
+			"land" when g.cat.on != null: Save.tips["shelf"] = 1
 			"shield": _once("bubble", "bubble", "A bubble", "The next bump only pops the bubble.")
 			"knock": _once("knock", "shelf", "Cats and shelves", "Push things off for points. Get them all for a bonus!")
 			"smooth": _once("smooth", "jump", "Five in a row", "Jump over things without a bump and points keep coming.")
@@ -505,7 +508,7 @@ func _lessons() -> void:
 		elif hud.show_jump and not Save.tips.has("jump") and g.phase == "run":
 			for o in g.props:
 				var ahead := o.x - g.cat.x
-				if o.state == "ok" and o.type != "high" and ahead > 0.0 and ahead < 330.0 and g.cat.ground:
+				if o.state == "ok" and not o.type in ["high", "shelf", "bounce"] and ahead > 0.0 and ahead < 330.0 and g.cat.ground:
 					pad = "jump"
 					say = "Tap JUMP to clear it!"
 					if ahead < 210.0:
@@ -531,10 +534,51 @@ func _lessons() -> void:
 						if _ducked > 45:
 							Save.tips["high"] = 1
 					break
+		if say == "" and g.phase == "run":
+			var first := _first_time()
+			if not first.is_empty():
+				say = first[0]
+				pad = first[1]
 	if g.zooming():
 		Save.tips["zoom"] = 1
 	hud.nudge = pad
 	notes.hint(say)
+
+## A word about shelves, springy things and gaps, the first time one comes near.
+## Gone for good once the cat has used it, or has walked past a few.
+func _first_time() -> Array:
+	if not Save.tips.has("shelf") and hud.show_jump:
+		for l in g.ledges:
+			var ahead := l.x - g.cat.x
+			if l.h < 120.0 and ahead > -l.w * 0.5 and ahead < 300.0 and g.cat.on == null:
+				if _seen_first("shelf", l.id):
+					return []
+				return ["Jump up there!", "jump"]
+	for o in g.props:
+		var ahead := o.x - g.cat.x
+		if o.type == "gap" and o.passed and o.state == "ok":
+			Save.tips["gap"] = 1
+		elif o.type == "gap" and not Save.tips.has("gap") and ahead > 0.0 and ahead < 340.0 and g.cat.ground:
+			if _seen_first("gap", o.id):
+				return []
+			if ahead < 200.0:
+				ramp = minf(ramp, 0.12)
+			return ["Mind the gap. Jump!", "jump"]
+		elif o.type == "bounce" and not Save.tips.has("pad") and ahead > 0.0 and ahead < 360.0:
+			if _seen_first("pad", o.id):
+				return []
+			return ["Run onto it and fly!", ""]
+	return []
+
+## True once this kind has been pointed at often enough.
+func _seen_first(tip: String, id: int) -> bool:
+	var ids: Array = _pointed.get_or_add(tip, [])
+	if not ids.has(id):
+		ids.append(id)
+	if ids.size() > 3:
+		Save.tips[tip] = 1
+		return true
+	return false
 
 func _finish() -> void:
 	var r := g.result()

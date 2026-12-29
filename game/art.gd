@@ -8,6 +8,7 @@ class Sheet:
 	var box: Dictionary = {}   ## name -> the full square it was drawn in
 	var info: Dictionary = {}  ## colours and other extras
 	var many: Dictionary = {}  ## movement -> how many frames it has
+	var grids: Dictionary = {} ## worked out once: see Pen.bent
 
 	## A frame of a movement that goes round and round. x counts the rounds.
 	func loop(tag: String, x: float) -> String:
@@ -84,7 +85,7 @@ func keep_only(names: Array) -> void:
 	for key: String in _sheets.keys():
 		if key in names or key in ["cat/wear", "cat/kittens"]:
 			continue
-		if key.get_slice("/", 0) in ["mice", "cat", "story", "intro"]:
+		if key.get_slice("/", 0) in ["mice", "cat", "story", "intro", "decor"]:
 			_sheets.erase(key)
 
 func drop(name_: String) -> void:

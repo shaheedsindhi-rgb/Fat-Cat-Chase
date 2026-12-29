@@ -11,6 +11,16 @@ const SKY := {
 	"moon": [Color("120c33"), Color("241a5c"), Color("4a3390")],
 }
 
+## What lies on the floor in front of the chase, in lanes:
+## how far down, how far apart, how big, and which things take turns.
+const LYING := {
+	"kitchen": [[74.0, 1130.0, 1.5, ["sun"]], [104.0, 560.0, 1.05, ["bowl", "crumbs", "egg", "yarn", "spoon"]], [206.0, 860.0, 1.4, ["mat", "prints", "spill", "crumbs"]]],
+	"garden": [[150.0, 700.0, 1.3, ["shade"]], [122.0, 520.0, 1.0, ["stones", "daisies", "snail", "shrooms", "puddle"]], [250.0, 640.0, 1.4, ["shrooms", "hose", "daisies", "stones"]]],
+	"roofs": [[104.0, 640.0, 1.0, ["window", "pigeon", "moss", "loose", "dish"]], [224.0, 760.0, 1.4, ["prints", "window", "moss", "loose"]]],
+	"sewer": [[168.0, 720.0, 1.5, ["glow"]], [124.0, 560.0, 0.95, ["boat", "foam", "bottle", "bone"]], [228.0, 700.0, 1.35, ["lily", "foam", "bone", "bottle"]]],
+	"moon": [[132.0, 560.0, 1.0, ["prints", "crystal", "star", "peek", "pit"]], [246.0, 720.0, 1.4, ["pit", "tracks", "star", "crystal"]]],
+}
+
 const TILE := 92.0
 const RIM := 0.3
 
@@ -26,6 +36,7 @@ var id := "kitchen"
 var layers: Array[Layer] = []
 var floors: Array[Layer] = []
 var _extra: Dictionary = {}
+var _decor: Art.Sheet
 static var _stars := PackedVector3Array()
 static var _tile_index := PackedInt32Array()
 static var _tile_colors := PackedColorArray()
@@ -45,6 +56,7 @@ func _init(world_id: String) -> void:
 		"roofs": _extra = {"row0": _pic("roofs_row0"), "row1": _pic("roofs_row1"), "ridge": _pic("roofs_ridge"), "sky": _pic("sky_roofs")}
 		"sewer": _extra = {"ledge": _pic("sewer_ledge")}
 		"garden", "moon": _extra = {"sky": _pic("sky_" + id)}
+	_decor = Art.sheet("decor/" + id)
 	if _stars.is_empty():
 		var r := RandomNumberGenerator.new()
 		r.seed = 77
@@ -109,12 +121,15 @@ func _floor(p: Pen, w: float, depth: float, focus: float, cam: float, t: float) 
 	match id:
 		"kitchen":
 			_tiles(p, w, depth, focus, cam)
+			_lying(p, w, depth, focus, cam, t)
+			p.fade_rect(-4.0, 0.0, w + 8.0, depth, Color(0.353, 0.078, 0.196, 0.0), Color(0.353, 0.078, 0.196, 0.34))
 		"garden", "moon":
 			for l in floors:
 				_slide(p, l.tex, l.w, l.y, l.h, cam * l.p, w, focus)
 			var last := floors[floors.size() - 1]
 			if last.y + last.h < depth:
 				p.rect(0.0, last.y + last.h - 2.0, w, depth, Color("1f6b45") if id == "garden" else Color("8c4a1c"))
+			_lying(p, w, depth, focus, cam, t)
 		"roofs":
 			p.rect(0.0, 0.0, w, depth, Color("6c2c50"))
 			var y := 26.0
@@ -125,6 +140,7 @@ func _floor(p: Pen, w: float, depth: float, focus: float, cam: float, t: float) 
 				_slide(p, _extra["row%d" % (r % 2)], 116.0 * s, y - 4.0, 46.0 * s, cam * (1.0 + r * 0.14) + (29.0 * s if r % 2 else 0.0), w, focus)
 				y += 32.0 * s * 0.82
 			_slide(p, _extra.ridge, 74.0, -2.0, 26.0, cam, w, focus)
+			_lying(p, w, depth, focus, cam, t)
 			p.fade_rect(0.0, 0.0, w, depth, Color(0.118, 0.047, 0.235, 0.0), Color(0.118, 0.047, 0.235, 0.62))
 		"sewer":
 			p.fade_rect(0.0, 50.0, w, depth * 0.45, Color("7fc243"), Color("2c6b4a"))
@@ -136,8 +152,60 @@ func _floor(p: Pen, w: float, depth: float, focus: float, cam: float, t: float) 
 				p.oval(x, y, (40.0 + (i * 31) % 70) * (1.0 + y * 0.003), 2.6 + y * 0.012, Color("c4f06a80") if i % 3 else Color("e6ffb080"))
 			var far := w + 900.0
 			p.img_at(Art.things, "duck", fposmod(420.0 - cam * 1.35, far) - 200.0, 172.0 + sin(t * 1.6) * 5.0, 1.0, sin(t * 1.3) * 0.08)
+			_lying(p, w, depth, focus, cam, t)
 			_slide(p, _extra.ledge, 1080.0, 0.0, 100.0, cam, w, focus)
 			p.fade_rect(0.0, 60.0, w, depth, Color(0.024, 0.063, 0.118, 0.0), Color(0.024, 0.063, 0.118, 0.6))
+
+## How fast the floor slides, this far down. The same as what is painted there.
+func _pace(y: float) -> float:
+	match id:
+		"kitchen": return 1.0 + y * 0.0034
+		"garden": return 1.24 if y < 196.0 else 1.6
+		"moon": return 1.42
+		"sewer": return 1.0 + y * 0.004
+	var at := 26.0
+	var r := 0
+	while at + 32.0 * (1.0 + r * 0.16) * 0.82 < y:
+		at += 32.0 * (1.0 + r * 0.16) * 0.82
+		r += 1
+	return 1.0 + r * 0.14
+
+func _lying(p: Pen, w: float, depth: float, focus: float, cam: float, t: float) -> void:
+	var lanes: Array = LYING[id]
+	for i in lanes.size():
+		var y: float = lanes[i][0]
+		var every: float = lanes[i][1]
+		var big: float = lanes[i][2]
+		var list: Array = lanes[i][3]
+		if y > depth + 30.0:
+			continue
+		var k := _pace(y)
+		var wide := 125.0 * big
+		var n := floori((cam - (focus + wide) / k) / every) - 1
+		while true:
+			var r := fposmod(sin(n * 12.9898 + i * 78.233) * 43758.5453, 1.0)
+			var x := focus + ((n + 0.1 + 0.8 * r) * every - cam) * k
+			n += 1
+			if x > w + wide:
+				break
+			if x < -wide:
+				continue
+			var what: String = list[posmod(n, list.size())]
+			var down := y + (r - 0.5) * 12.0
+			var turn := 0.0
+			var size := big
+			if id == "sewer":
+				# everything here floats
+				down += sin(t * 1.7 + n * 2.1) * 3.6
+				turn = sin(t * 1.25 + n) * 0.07 if what != "glow" else 0.0
+			elif what == "star":
+				size *= 1.0 + 0.06 * sin(t * 4.0 + n)
+				turn = sin(t * 1.6 + n) * 0.1
+			elif what == "snail":
+				x += fposmod(t * 5.0, 90.0) - 45.0
+			elif what == "pigeon":
+				down += absf(sin(t * 2.2 + n)) * -1.6
+			p.img_at(_decor, what, x, down, size, turn)
 
 ## A tiled floor in perspective. Every dark tile is a shape with a soft rim, so
 ## its edges are smooth on any phone.
@@ -180,7 +248,6 @@ func _tiles(p: Pen, w: float, depth: float, focus: float, cam: float) -> void:
 	p.ci.draw_set_transform_matrix(p.m)
 	RenderingServer.canvas_item_add_triangle_array(p.ci.get_canvas_item(), _tile_index.slice(0, n * 30), points, _tile_colors.slice(0, n * 8))
 	p.rect(-4.0, 0.0, w + 8.0, 4.0, Color("f2d9ae"))
-	p.fade_rect(-4.0, 0.0, w + 8.0, depth, Color(0.353, 0.078, 0.196, 0.0), Color(0.353, 0.078, 0.196, 0.34))
 
 ## Where a spot on one of the layers is right now, however often it comes by.
 ## x, y as in the picture: from its left side, and up from the floor.

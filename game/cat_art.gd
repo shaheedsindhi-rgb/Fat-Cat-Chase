@@ -8,8 +8,8 @@ const Pen = preload("res://game/pen.gd")
 const FATS := [0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.35, 1.7, 2.05, 2.4]
 const INK := Color("2a1a3e")
 const EDGE := 2.6
-const NX := 8                 ## the body bends on a grid of this many boxes
-const NY := 4
+const NX := 6                 ## the body bends on a grid of this many boxes
+const NY := 3
 
 ## mood: eyes open, eyes wide, pupil, lid, brow (-1 sad, 1 cross), mouth open,
 ## tongue out, line of a shut mouth, shape of shut eyes (1 smiling, -1 asleep)
@@ -311,6 +311,36 @@ class Bend:
 			y += v * ry * lump_k * exp(-d * d * 11.0)
 		return Vector2(x * _c - y * _s, cy - up + x * _s + y * _c)
 
+	## The same for a whole grid over a sprite that was drawn for a body of
+	## near_rx by near_ry around near_cy. Written out, because it runs every frame.
+	func grid(box: Rect2, near_rx: float, near_ry: float, near_cy: float) -> PackedVector2Array:
+		var out := PackedVector2Array()
+		out.resize((NX + 1) * (NY + 1))
+		var us := PackedFloat32Array()
+		var bows := PackedFloat32Array()
+		var waves := PackedFloat32Array()
+		var lumps := PackedFloat32Array()
+		for i in NX + 1:
+			var u := (box.position.x + box.size.x * i / NX) / near_rx
+			us.append(u)
+			bows.append(arch * (u * u - 0.36))
+			waves.append(jig.y * (0.75 + 0.25 * cos(u * 2.4 + wave)))
+			lumps.append(ry * lump_k * exp(-(u - lump) * (u - lump) * 11.0) if lump_k > 0.01 else 0.0)
+		var tall := ry / long
+		var wide := rx * long
+		var base := cy - up
+		var k := 0
+		for j in NY + 1:
+			var v := (box.position.y + box.size.y * j / NY - near_cy) / near_ry
+			var low := maxf(0.0, v)
+			var push := jig.x * low * low
+			for i in NX + 1:
+				var x := us[i] * wide + push
+				var y := v * tall + bows[i] + waves[i] * low + v * lumps[i]
+				out[k] = Vector2(x * _c - y * _s, base + x * _s + y * _c)
+				k += 1
+		return out
+
 ## Running, side on, facing right. (0,0) is the floor under it.
 static func draw_run(p: Pen, o: Look) -> void:
 	var s := Art.sheet("cat/" + o.fur)
@@ -370,9 +400,11 @@ static func draw_run(p: Pen, o: Look) -> void:
 	var at := b.at(-0.93, -0.3)
 	var tail := PackedVector2Array([b.at(-0.72, -0.2), at])
 	var wag := o.wag if is_finite(o.wag) else o.t * lerpf(2.4, 13.0, run)
-	for i in 9:
-		a += lerpf(0.14, 0.02, clampf(run * 2.5, 0.0, 1.0)) + sin(wag - i * 0.62) * lerpf(0.1, 0.17, run)
-		at += Vector2(cos(a), sin(a)) * (5.8 + f)
+	var curl := lerpf(0.18, 0.026, clampf(run * 2.5, 0.0, 1.0))
+	var swing := lerpf(0.13, 0.22, run)
+	for i in 7:
+		a += curl + sin(wag - i * 0.8) * swing
+		at += Vector2(cos(a), sin(a)) * (7.5 + f)
 		tail.append(at)
 	_tail(p, s, pile, tail, 5.2 + (4.0 if scared else 0.0), ink)
 
@@ -412,20 +444,17 @@ static func draw_run(p: Pen, o: Look) -> void:
 		if o.wiggle > 0.0 and not front:
 			foot.x += sin(o.t * 25.0 + i * 2.0) * 1.8 * o.wiggle
 		feet.append(foot)
-	for i: int in [0, 2]:
-		_leg(pile, hips[i], feet[i], i > 1, w, stand, shade, shade, sock_far, ink, false, o)
-	p.pour(pile)
+	if not o.bare:
+		for i: int in [0, 2]:
+			_leg(pile, hips[i], feet[i], i > 1, w, stand, shade, shade, sock_far, ink, false, o)
+		p.pour(pile)
 
 	# ---- body
 	var n := _nearest(o.fat)
 	var near := shape(FATS[n])
 	var id := "run_%d" % n
 	var box: Rect2 = s.dst[id]
-	var pts := PackedVector2Array()
-	for j in NY + 1:
-		for i in NX + 1:
-			var q := box.position + Vector2(float(i) / NX, float(j) / NY) * box.size
-			pts.append(b.at(q.x / float(near.rx), (q.y - float(near.cy)) / float(near.ry)))
+	var pts := b.grid(box, near.rx, near.ry, near.cy)
 	p.bent(s, id, pts, NX, NY)
 
 	if o.blur > 0.0 and not o.bare:
@@ -436,7 +465,7 @@ static func draw_run(p: Pen, o: Look) -> void:
 				was.x += (0.56 if i > 1 else -0.52) * b.rx + (5.0 if i > 1 else 1.0) * run
 				_leg(pile, hips[i], was, i > 1, w * 0.94, stand, Color(base, 0.16 + 0.12 * j), Color.TRANSPARENT, Color(sock, 0.2 + 0.15 * j), Color.TRANSPARENT, false, o)
 	for i: int in [1, 3]:
-		_leg(pile, hips[i], feet[i], i > 1, w, stand, base, light, sock, ink, true, o)
+		_leg(pile, hips[i], feet[i], i > 1, w, stand, base, light, sock, Color.TRANSPARENT if o.bare else ink, not o.bare, o)
 	if not o.bare:
 		# the curve of the thigh
 		var hip: Vector2 = hips[1]
@@ -465,13 +494,14 @@ static func draw_run(p: Pen, o: Look) -> void:
 static func _tail(p: Pen, s: Art.Sheet, pile: Pen.Tubes, pts: PackedVector2Array, r: float, ink: Color) -> void:
 	var pattern: String = s.info.pattern
 	var tip := r * 0.94
-	pile.tube(pts, r, r, tip, ink, EDGE)
+	if ink == INK:
+		pile.tube(pts, r, r, tip, ink, EDGE)
 	pile.tube(pts, r, r, tip, Color(s.info.mark) if pattern == "siamese" else Color(s.info.base))
 	var n := pts.size()
 	var end := pts.slice(n - 3)
 	match pattern:
 		"tabby":
-			for i in [3, 6]:
+			for i in [2, 5]:
 				pile.tube(pts.slice(i, i + 2), r, r, r, Color(s.info.mark))
 			pile.tube(end, r, r, tip, Color(s.info.belly))
 		"tux":
@@ -484,7 +514,7 @@ static func _tail(p: Pen, s: Art.Sheet, pile: Pen.Tubes, pts: PackedVector2Array
 	if ink == INK:
 		# a little light along the top
 		var hi := PackedVector2Array()
-		for i in n - 1:
+		for i in range(1, n - 1, 2):
 			hi.append(pts[i] + Vector2(-0.6, -r * 0.46))
 		pile.tube(hi, 1.0, 1.3, 0.8, Color(1.0, 0.98, 0.9, 0.26))
 	p.pour(pile)
@@ -500,7 +530,7 @@ static func _leg(b: Pen.Tubes, hip: Vector2, foot: Vector3, front: bool, w: floa
 	var out := sqrt(maxf(0.0, bone * bone - d * d * 0.25))
 	var side := Vector2(-line.y, line.x) / d
 	var knee := hip + line * 0.5 + side * minf(out, 13.0) * (1.0 if front else -1.0)
-	var pts := Pen.over(hip, knee, ankle, 6)
+	var pts := Pen.over(hip, knee, ankle, 5)
 	var paw := at + Vector2(3.0, -w * 0.72).rotated(foot.z * 0.8)
 	var turn := foot.z * 0.8
 	if ink.a > 0.0:
@@ -514,7 +544,7 @@ static func _leg(b: Pen.Tubes, hip: Vector2, foot: Vector3, front: bool, w: floa
 	for x: float in [0.62, 0.05]:
 		b.tube(PackedVector2Array([paw + Vector2(w * x, w * 0.1).rotated(turn), paw + Vector2(w * x, w * 0.62).rotated(turn)]), 0.65, 0.65, 0.65, toe)
 	b.blob(hip + Vector2(0.0, -w * 0.3), w * (1.5 if front else 1.85), w * (1.4 if front else 1.7), 0.0, color)    # blends the leg into the body
-	b.tube(PackedVector2Array([pts[2] + Vector2(-w * 0.35, 0.0), pts[4] + Vector2(-w * 0.3, 0.0)]), 1.0, 1.2, 0.8, Color(light, 0.55))
+	b.tube(PackedVector2Array([pts[2] + Vector2(-w * 0.35, 0.0), pts[3] + Vector2(-w * 0.32, w * 0.4)]), 1.0, 1.2, 0.8, Color(light, 0.55))
 
 
 # ---------------- sitting ----------------
