@@ -1512,15 +1512,22 @@ func _paint_cat(p: Pen) -> void:
 	p.alpha = 1.0
 	p.pop()
 	if g.shield:
-		var r := 62.0 + 16.0 * minf(1.4, fat)
-		var mid := Vector2(x + 9.0, -c.h - 40.0 - 9.0 * minf(1.4, fat))
+		var r := 68.0 + 17.0 * minf(1.4, fat)
+		var mid := Vector2(x + 11.0, -c.h - 50.0 - 11.0 * minf(1.4, fat))
 		var k := 1.0 + 0.03 * sin(t * 5.0)
 		p.oval(mid.x, mid.y, r * k, r / k, Color(0.56, 0.92, 1.0, 0.16))
 		p.push()
 		p.move(mid.x, mid.y)
 		p.size(r * k / 50.0, r / k / 50.0)
 		p.img(Art.bits, "ring", Color(0.9, 0.99, 1.0, 0.75))
+		# the colours that swim over soap
+		p.turn(sin(t * 1.1) * 0.2)
+		p.size(0.94, 0.95)
+		p.img(Art.bits, "ring", Color(1.0, 0.62, 0.9, 0.3))
+		p.size(0.95, 0.94)
+		p.img(Art.bits, "ring", Color(0.6, 1.0, 0.8, 0.22))
 		p.pop()
+		p.oval(mid.x + r * 0.5, mid.y + r * 0.55, 7.0, 3.6, Color(1, 1, 1, 0.55), -0.8)
 		p.stroke(Pen.quad(mid + Vector2(-r * 0.68, -r * 0.24), mid + Vector2(-r * 0.62, -r * 0.62), mid + Vector2(-r * 0.2, -r * 0.7), 6), 6.0, Color(1, 1, 1, 0.8))
 	if c.slow > 0.0:
 		for i in 3:

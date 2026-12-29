@@ -217,10 +217,10 @@ func _note() -> String:
 		if a.time > D.AWAY_CAP:
 			return "Your helpers earned %s treats. After 2 hours they got bored." % D.fmt(a.got)
 		return "While you were away (%s) your helpers earned %s treats." % [D.fmt_time(a.time), D.fmt(a.got)]
-	if Save.totals.plays < 1.0:
-		return "There are rats in the kitchen."
 	if Save.tips.has("more"):
 		return "Psst. There are 15 new levels on the map."
+	if Save.totals.plays < 1.0:
+		return "There are rats in the kitchen."
 	if Save.new_mice.size() >= 2 and not Save.tips.has("book"):
 		return "New mice are in the book. Read up on them before the next chase."
 	if Save.training.is_empty() and Save.treats >= 16.0:

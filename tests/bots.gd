@@ -298,11 +298,14 @@ class Blind extends RefCounted:
 			do.jump = true
 		return do
 
-func blind() -> void:
+func blind(levels := 0) -> void:
+	# "blind 4" looks at the first four levels only
+	var args := OS.get_cmdline_user_args()
+	levels = int(args[1]) if args.size() > 1 else D.LEVEL_COUNT
 	for rate: float in [6.0, 9.0]:
 		for every: float in [0.0, 0.7, 1.0, 1.6]:
 			var line := ""
-			for lv in D.LEVEL_COUNT:
+			for lv in levels:
 				var fit := _outfit(lv)
 				var won := 0
 				for s in 16:

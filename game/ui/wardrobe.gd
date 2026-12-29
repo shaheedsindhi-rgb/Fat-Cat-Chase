@@ -119,8 +119,7 @@ func _fill_bar() -> void:
 	_bar.add_child(b)
 
 static func _boss_of(w: int) -> String:
-	var waves: Array = String(D.WORLDS[w].levels[4].waves).split("|")
-	return waves[waves.size() - 1]
+	return D.level(D.boss_of(w)).waves[-1][0]
 
 func _put_on(id: String) -> void:
 	trying = ""
